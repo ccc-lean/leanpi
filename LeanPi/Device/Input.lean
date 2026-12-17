@@ -71,8 +71,6 @@ def bounceUs (bounceTime : Option Float) : Nat :=
   | some t => if t ≤ 0 then 0 else (t * 1e6).toUInt64.toNat
   | none => 0
 
-private def secondsToNs (s : Float) : Nat := (max s 0 * 1e9).toUInt64.toNat
-
 private def runHandler (d : DigitalInputDevice) (h : Option (IO Unit)) : IO Unit := do
   if let some act := h then
     d.inHandler.set true

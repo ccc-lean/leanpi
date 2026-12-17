@@ -73,10 +73,29 @@ structure InputLine where
   waitEvent : (timeoutMs : Nat) → IO (Option LineEvent)
   close : IO Unit
 
+structure PWMConfig where
+  /-- 頻率（Hz）。 -/
+  frequency : Float := 100
+  /-- 工作週期 0.0–1.0（高電位時間占比）。 -/
+  dutyCycle : Float := 0
+  deriving Repr, Inhabited
+
+/-- 一隻 PWM 輸出腳（硬體 PWM 或軟體 PWM）。 -/
+structure PWMLine where
+  pin : Nat
+  /-- 是否為硬體 PWM（時序由晶片產生，適合伺服馬達）。 -/
+  isHardware : Bool
+  setFrequency : Float → IO Unit
+  setDutyCycle : Float → IO Unit
+  frequency : IO Float
+  dutyCycle : IO Float
+  close : IO Unit
+
 /-- 腳位工廠：一個後端（Linux、模擬……）。 -/
 structure Factory where
   name : String
   output : (pin : Nat) → OutputConfig → IO OutputLine
   input : (pin : Nat) → InputConfig → IO InputLine
+  pwm : (pin : Nat) → PWMConfig → IO PWMLine
 
 end LeanPi

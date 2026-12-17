@@ -19,3 +19,15 @@
 2. **去彈跳**：在 `examples/Callbacks.lean` 把 `bounceTime` 改成 `none`，快速按幾下，可能出現一次按壓切換兩次；
    改回 `some 0.02` 後應該不再發生。
 3. **短按**：輕點按鈕（不到 0.1 秒），`lake exe button` 仍應每次都印出。
+
+## P3 PWM、伺服馬達、馬達
+
+1. **開啟硬體 PWM**：`/boot/firmware/config.txt` 加 `dtoverlay=pwm-2chan`，重開機後 `ls /sys/class/pwm` 應有 pwmchip。
+   - Pi 5：確認 4 通道的 chip（`cat /sys/class/pwm/pwmchip*/npwm` 有 4）就是 RP1 的 PWM。
+2. **PWMLED**：LED 接 GPIO18，`lake exe pulse` 應印出「硬體 PWM：true」，亮度三段變化後呼吸兩次。
+   沒有 overlay 時應印出 false，仍然可以調光（軟體 PWM）。
+3. **軟體 PWM**：`LEANPI_PWM=software lake exe pulse`，亮度變化應平順、看不出明顯閃爍。
+4. **伺服馬達**：接 GPIO19（5V 電源最好另外供電，GND 共地），`lake exe servo` 依序轉到 -90°、-45°、0°、45°、90°、0°。
+   若轉不到兩端或會頂住，調整 `minPulseWidth`／`maxPulseWidth`。
+5. **蜂鳴器**：無源蜂鳴器接 GPIO13，`lake exe melody` 聽得出音階。
+6. **馬達**：H 橋（例如 DRV8833）IN1 接 GPIO20、IN2 接 GPIO21，寫一個小程式 `Motor.new 20 21` 呼叫 `forward 0.5`、`backward 0.5`、`stop`，確認正轉、反轉、停止。

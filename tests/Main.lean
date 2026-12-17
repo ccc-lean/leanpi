@@ -1,8 +1,10 @@
 import tests.Harness
 import tests.Gpio
 import tests.Events
+import tests.PWM
 
 def main : IO UInt32 := do
   LeanPi.Test.Gpio.run
   LeanPi.Test.Events.run
+  LeanPi.Test.PWM.run
   LeanPi.Test.summary

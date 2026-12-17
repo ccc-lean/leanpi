@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.2，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.3，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -51,6 +51,9 @@ def main : IO Unit := do
 | `blink` | GPIO17 → 330Ω → LED → GND | `lake exe blink` |
 | `button` | 按鈕接 GPIO2 與 GND；LED 同上 | `lake exe button` |
 | `callbacks` | 同上；短按切換 LED，按住一秒結束 | `lake exe callbacks` |
+| `pulse` | LED 接 GPIO18（呼吸燈） | `lake exe pulse` |
+| `servo` | 伺服馬達訊號線接 GPIO19，紅線 5V，棕線 GND | `lake exe servo` |
+| `melody` | 無源蜂鳴器接 GPIO13 與 GND | `lake exe melody` |
 
 沒有樹莓派時：
 
@@ -69,6 +72,11 @@ LEANPI_BACKEND=mock lake exe blink
 | `Button` | `isPressed`、`waitForPress`、`waitForPressFor 5.0`、`whenPressed`、`whenReleased`、`whenHeld`、`heldTime`；建構子可設 `bounceTime`、`holdTime`、`holdRepeat` |
 | `MotionSensor` | `motionDetected`、`waitForMotion`、`whenMotion`、`whenNoMotion` |
 | `LineSensor` | `lineDetected`、`waitForLine`、`whenLine`、`whenNoLine` |
+| `PWMOutputDevice`、`PWMLED` | `setValue 0.3`／`setBrightness`、`on`、`off`、`blink`（可漸變）、`pulse`、`setFrequency`、`isHardware` |
+| `TonalBuzzer` | `play`、`playNote "C4"`、`stop`、`playMelody` |
+| `Servo` | `setValue (some 0.5)`、`min`、`mid`、`max`、`detach` |
+| `AngularServo` | `setAngle 45`、`angle` |
+| `Motor` | `forward 0.5`、`backward`、`stop`、`reverse`、`value` |
 
 回呼（`whenPressed` 等）在裝置自己的背景執行緒執行；回呼出錯只會印出，不會停掉事件處理。
 
@@ -81,6 +89,19 @@ LEANPI_BACKEND=mock lake exe blink
 | `LEANPI_BACKEND` | `linux`（預設）或 `mock` |
 | `LEANPI_GPIOCHIP` | 指定 GPIO chip，例如 `/dev/gpiochip4`（預設自動偵測樹莓派的主 GPIO 控制器） |
 | `LEANPI_MOCK_VERBOSE` | 設成 `0` 時模擬板不印出輸出變化 |
+| `LEANPI_PWM` | 設成 `software` 時全部用軟體 PWM |
+| `LEANPI_PWM_PINS` | 用硬體 PWM 的腳，預設 `18,19` |
+| `LEANPI_PWMCHIP` | 指定 pwmchip，例如 `/sys/class/pwm/pwmchip2` |
+
+## PWM
+
+GPIO18、GPIO19 可以用硬體 PWM（時序準，伺服馬達請用這兩隻）：在 `/boot/firmware/config.txt` 加
+
+```
+dtoverlay=pwm-2chan
+```
+
+重開機即可。沒有這行，或用其他腳時，leanpi 會自動改用軟體 PWM（LED 調光、蜂鳴器夠用）。
 
 ## 開發與測試
 

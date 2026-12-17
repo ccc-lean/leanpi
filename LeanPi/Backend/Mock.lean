@@ -1,4 +1,5 @@
 import LeanPi.Backend
+import LeanPi.Util
 import Std.Data.HashMap
 
 /-!
@@ -17,6 +18,7 @@ inductive MockMode where
   | free
   | input (cfg : InputConfig)
   | output
+  | pwm
   deriving Inhabited
 
 structure MockPin where
@@ -29,6 +31,10 @@ structure MockPin where
   events : Array LineEvent := #[]
   /-- 輸出腳的寫入歷史：(CLOCK_MONOTONIC 奈秒, 電位)。 -/
   history : Array (Nat × Bool) := #[]
+  /-- PWM 腳目前的 (頻率, 工作週期)。 -/
+  pwm : Float × Float := (0, 0)
+  /-- PWM 設定的歷史：(奈秒, 頻率, 工作週期)。 -/
+  pwmHistory : Array (Nat × Float × Float) := #[]
   /-- 目前持有這隻腳的申請編號（關閉舊的 handle 不會影響後來的申請）。 -/
   owner : Nat := 0
   deriving Inhabited
@@ -57,6 +63,7 @@ private def modifyPin (b : MockBoard) (pin : Nat) (f : MockPin → MockPin) : IO
 def levelOf (p : MockPin) : Bool :=
   match p.mode with
   | .output => p.out
+  | .pwm => p.pwm.2 ≥ 1
   | .input cfg =>
     match p.driven with
     | some v => v
@@ -71,7 +78,17 @@ def history (b : MockBoard) (pin : Nat) : IO (Array (Nat × Bool)) :=
   return (← b.getPin pin).history
 
 def clearHistory (b : MockBoard) (pin : Nat) : IO Unit :=
-  b.modifyPin pin fun p => { p with history := #[] }
+  b.modifyPin pin fun p => { p with history := #[], pwmHistory := #[] }
+
+/-- PWM 腳目前的 (頻率, 工作週期)；不是 PWM 腳時為 `none`。 -/
+def pwmState (b : MockBoard) (pin : Nat) : IO (Option (Float × Float)) := do
+  let p ← b.getPin pin
+  match p.mode with
+  | .pwm => return some p.pwm
+  | _ => return none
+
+def pwmHistory (b : MockBoard) (pin : Nat) : IO (Array (Nat × Float × Float)) :=
+  return (← b.getPin pin).pwmHistory
 
 /-- 這隻腳現在有沒有被申請。 -/
 def isClaimed (b : MockBoard) (pin : Nat) : IO Bool := do
@@ -144,8 +161,29 @@ private partial def waitEvent (b : MockBoard) (pin owner : Nat) (deadline : Nat)
   IO.sleep 1
   waitEvent b pin owner deadline
 
+private def setPWM (b : MockBoard) (pin owner : Nat) (f d : Float) : IO Unit := do
+  let p ← b.checkOwner pin owner
+  if f ≤ 0 then throw <| IO.userError "leanpi: PWM 頻率必須大於 0"
+  let d := if d < 0 then 0 else if d > 1 then 1 else d
+  if p.pwm != (f, d) || p.pwmHistory.isEmpty then
+    let now ← IO.monoNanosNow
+    b.modifyPin pin fun p => { p with pwm := (f, d), pwmHistory := p.pwmHistory.push (now, f, d) }
+    if b.verbose then IO.println s!"[mock] GPIO{pin} PWM {fmtFloat f} Hz, {fmtFloat (d * 100)}%"
+
 def factory (b : MockBoard) : Factory where
   name := "mock"
+  pwm pin cfg := do
+    let o ← b.claim pin .pwm
+    b.setPWM pin o cfg.frequency cfg.dutyCycle
+    return {
+      pin
+      isHardware := true
+      setFrequency := fun f => do let p ← b.checkOwner pin o; b.setPWM pin o f p.pwm.2
+      setDutyCycle := fun d => do let p ← b.checkOwner pin o; b.setPWM pin o p.pwm.1 d
+      frequency := return (← b.checkOwner pin o).pwm.1
+      dutyCycle := return (← b.checkOwner pin o).pwm.2
+      close := b.release' pin o
+    }
   output pin cfg := do
     let o ← b.claim pin .output
     b.writeOut pin o cfg.initial

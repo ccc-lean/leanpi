@@ -1,5 +1,7 @@
 import LeanPi.Backend
 import LeanPi.FFI
+import LeanPi.Backend.SoftPWM
+import LeanPi.Backend.SysfsPWM
 
 /-!
 # Linux 後端：GPIO 字元裝置 v2
@@ -68,10 +70,8 @@ private def maxWaitChunk : Nat := 1000000
 
 def consumer : String := "leanpi"
 
-/-- 以指定的 GPIO chip 建立 Linux 後端。 -/
-def factoryFor (chip : System.FilePath) : Factory where
-  name := s!"linux ({chip})"
-  output pin cfg := do
+/-- 申請一條輸出線。 -/
+def outputLine (chip : System.FilePath) (pin : Nat) (cfg : OutputConfig) : IO OutputLine := do
     let h ← gpioRequestLine chip.toString pin.toUInt32 1 0 0 (driveCode cfg.drive) 0
       (if cfg.initial then 1 else 0) consumer
     return {
@@ -80,6 +80,16 @@ def factoryFor (chip : System.FilePath) : Factory where
       read := gpioGet h
       close := h.close
     }
+
+/-- 以指定的 GPIO chip 建立 Linux 後端。`fourChannelPWM`：Pi 5 的 RP1 有 4 個 PWM 通道。 -/
+def factoryFor (chip : System.FilePath) (fourChannelPWM := false) : Factory where
+  name := s!"linux ({chip})"
+  output := outputLine chip
+  pwm pin cfg := do
+    if (← SysfsPWM.hardwarePins).contains pin then
+      if let some (pc, ch) ← SysfsPWM.locate pin fourChannelPWM then
+        return ← SysfsPWM.open pin pc ch cfg
+    SoftPWM.create (← outputLine chip pin {}) cfg
   input pin cfg := do
     let h ← gpioRequestLine chip.toString pin.toUInt32 0 (biasCode cfg.bias) (edgeCode cfg.edges) 0
       cfg.debounceUs.toUInt32 0 consumer
@@ -102,6 +112,8 @@ def factoryFor (chip : System.FilePath) : Factory where
 
 /-- 自動找樹莓派 GPIO chip 的 Linux 後端。 -/
 def factory : IO Factory := do
-  return factoryFor (← findChip)
+  let chip ← findChip
+  let label ← try pure (← gpioChipInfo chip.toString).label catch _ => pure ""
+  return factoryFor chip (fourChannelPWM := label == "pinctrl-rp1" || label == "pinctrl-bcm2712")
 
 end LeanPi.Linux

@@ -52,7 +52,9 @@
 - `MotionSensor`（PIR）、`LineSensor`。
 - 完成標準：模擬後端注入事件，測試回呼次數、順序、時間戳、hold；🔧 實機：按鈕回呼、去彈跳效果。
 
-## P3 PWM、伺服馬達、馬達（v0.3）
+## P3 PWM、伺服馬達、馬達（v0.3）✓
+
+完成，見 [p3-pwm.md](p3-pwm.md)。硬體 PWM 預設只用在 GPIO18／19（`LEANPI_PWM_PINS` 可改）。
 
 - 硬體 PWM（sysfs `/sys/class/pwm/pwmchipN`），樹莓派各型號 GPIO 與 PWM 通道對照；軟體 PWM（背景工作切換 GPIO）作為退路。
 - `PWMOutputDevice`、`PWMLED`（brightness、pulse、blink 漸變）、`TonalBuzzer`、`Servo`、`AngularServo`、`Motor`（兩腳 H 橋，速度用 PWM）。
