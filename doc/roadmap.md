@@ -42,7 +42,9 @@
 - 範例 `blink`、`button`；測試 `lake exe tests`。
 - 完成標準：x86_64 上編譯通過，測試通過，範例用模擬後端可執行；Linux 後端在沒有 `/dev/gpiochip*` 時給出清楚錯誤。🔧 實機：LED 會亮、按鈕讀得到。
 
-## P2 邊緣事件與回呼（v0.2）
+## P2 邊緣事件與回呼（v0.2）✓
+
+完成，見 [p2-events.md](p2-events.md)。
 
 - 核心邊緣事件（上升／下降／兩者），事件帶核心時間戳（CLOCK_MONOTONIC，奈秒）。
 - 去彈跳（核心的 debounce 屬性，`bounceTime`）。

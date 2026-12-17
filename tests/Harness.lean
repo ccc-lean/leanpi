@@ -36,3 +36,17 @@ def summary : IO UInt32 := do
   return if f.isEmpty then 0 else 1
 
 end LeanPi.Test
+
+namespace LeanPi.Test
+
+/-- 等到 `cond` 成立，最多 `timeout` 秒；回傳是否成立。 -/
+partial def eventually (cond : IO Bool) (timeout : Float := 2.0) : IO Bool := do
+  let deadline := (← IO.monoNanosNow) + (timeout * 1e9).toUInt64.toNat
+  let rec loop : IO Bool := do
+    if ← cond then return true
+    if (← IO.monoNanosNow) ≥ deadline then return false
+    IO.sleep 1
+    loop
+  loop
+
+end LeanPi.Test

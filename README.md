@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.1，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.2，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -50,6 +50,7 @@ def main : IO Unit := do
 |---|---|---|
 | `blink` | GPIO17 → 330Ω → LED → GND | `lake exe blink` |
 | `button` | 按鈕接 GPIO2 與 GND；LED 同上 | `lake exe button` |
+| `callbacks` | 同上；短按切換 LED，按住一秒結束 | `lake exe callbacks` |
 
 沒有樹莓派時：
 
@@ -64,8 +65,12 @@ LEANPI_BACKEND=mock lake exe blink
 | `DigitalOutputDevice` | `on`、`off`、`toggle`、`value`、`blink`、`close` |
 | `LED` | 同上，加 `isLit` |
 | `Buzzer` | 同上，加 `beep` |
-| `DigitalInputDevice` | `value`、`waitForActive`、`waitForInactive`（加 `For` 可設逾時秒數）、`close` |
-| `Button` | `isPressed`、`waitForPress`、`waitForRelease`、`waitForPressFor 5.0` |
+| `DigitalInputDevice` | `value`、`waitForActive`、`waitForInactive`（加 `For` 可設逾時秒數）、`whenActivated`、`whenDeactivated`、`whenHeld`、`activeTime`、`close` |
+| `Button` | `isPressed`、`waitForPress`、`waitForPressFor 5.0`、`whenPressed`、`whenReleased`、`whenHeld`、`heldTime`；建構子可設 `bounceTime`、`holdTime`、`holdRepeat` |
+| `MotionSensor` | `motionDetected`、`waitForMotion`、`whenMotion`、`whenNoMotion` |
+| `LineSensor` | `lineDetected`、`waitForLine`、`whenLine`、`whenNoLine` |
+
+回呼（`whenPressed` 等）在裝置自己的背景執行緒執行；回呼出錯只會印出，不會停掉事件處理。
 
 每個裝置的建構子都可以加 `(factory := some f)` 指定後端；不給就用預設後端。用完記得 `close`，或用 `withLED`、`withButton`。
 
