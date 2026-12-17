@@ -185,4 +185,4 @@ scripts/test.sh     # 建置、單元測試（模擬後端）、用模擬後端�
 
 ## 授權
 
-還沒選定授權；放上 GitHub 前要補上 LICENSE。
+以 MIT 授權釋出，詳見 [LICENSE](LICENSE)。
