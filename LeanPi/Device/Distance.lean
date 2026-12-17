@@ -132,14 +132,20 @@ private def restartWatcher (s : DistanceSensor) : IO Unit := do
       last := some now
       discard <| sleepWhile running s.measureInterval
 
-/-- 東西靠近到門檻以內時呼叫 `h`（`none` 取消）。 -/
-def whenInRange (s : DistanceSensor) (h : Option (IO Unit)) : IO Unit := do
-  s.inRangeHandler.set h
+/-- 東西靠近到門檻以內時呼叫 `act`（在背景執行緒）。 -/
+def whenInRange (s : DistanceSensor) (act : IO Unit) : IO Unit := do
+  s.inRangeHandler.set (some act)
   s.restartWatcher
 
-/-- 東西離開門檻時呼叫 `h`（`none` 取消）。 -/
-def whenOutOfRange (s : DistanceSensor) (h : Option (IO Unit)) : IO Unit := do
-  s.outOfRangeHandler.set h
+/-- 東西離開門檻時呼叫 `act`（在背景執行緒）。 -/
+def whenOutOfRange (s : DistanceSensor) (act : IO Unit) : IO Unit := do
+  s.outOfRangeHandler.set (some act)
+  s.restartWatcher
+
+/-- 取消所有回呼並停止背景量測。 -/
+def clearHandlers (s : DistanceSensor) : IO Unit := do
+  s.inRangeHandler.set none
+  s.outOfRangeHandler.set none
   s.restartWatcher
 
 def close (s : DistanceSensor) : IO Unit := do

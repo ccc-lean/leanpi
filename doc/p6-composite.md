@@ -9,7 +9,7 @@
 - **`LEDBarGraph`**：長條圖，值 −1.0–1.0；正值從第一顆往後亮、負值從最後一顆往前亮。PWM 時最後一顆亮部分亮度，數位時只亮滿格（跟 gpiozero 一樣）。`litCount`。
 - **`TrafficLights`**：`red`、`amber`（`yellow`）、`green` 三個 `LED` 欄位，`setLight "red"`、`value`、`setValue`、`cycle`（英國順序：綠、黃、紅、紅黃）。
 - **`DistanceSensor`**（HC-SR04）：`measure`（量一次）、`distance`（`samples` 次取中位數，限制在 `maxDistance`）、`value`、`inRange`、
-  `waitForInRange`／`waitForOutOfRange`、`whenInRange`／`whenOutOfRange`（有回呼時在背景一直量）。工具函式 `echoDistance`、`median`。
+  `waitForInRange`／`waitForOutOfRange`、`whenInRange`／`whenOutOfRange`（有回呼時在背景一直量）、`clearHandlers`。工具函式 `echoDistance`、`median`。
 - **共用**：`OutputChannel`（PWM 或數位的一路輸出）、`openChannels`（中途失敗會放掉已申請的腳）、`runSteps`（背景步驟播放）。
 - **模擬後端**：`MockBoard.onOutput`（輸出腳電位改變時呼叫的模擬電路）、`drive` 可指定事件時間戳；`MockBoard.addHCSR04` 是模擬的超音波模組，
   觸發腳變低時在回聲腳送出對應距離的脈衝（事件時間戳精確，前方沒東西時約 38 毫秒）。

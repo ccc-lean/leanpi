@@ -70,3 +70,11 @@
 4. **watch**：`lake exe leanpi watch 2 --pull up --count 6`，按三下應印出六個事件（下降、上升交替）；加 `--debounce 10` 後彈跳造成的多餘事件應消失。
 5. **pwm**：`lake exe leanpi pwm 18 25% 3`，LED 變暗 3 秒；有 `dtoverlay=pwm-2chan` 時應顯示「硬體 PWM」。
 6. **i2cdetect**：接 BME280，`lake exe leanpi i2cdetect` 與 `i2cdetect -y 1` 的表格相同。
+
+## P8 安裝與 hwtest
+
+1. **安裝**：在剛燒好的 64 位元 Raspberry Pi OS 上，`git clone` leanpi 後執行 `scripts/install-pi.sh --all`。應裝好 Lean v4.37.0、最後印出 `leanpi info`；
+   `source ~/.profile` 後 `lean --version` 印 4.37.0。重開機後再跑一次 `scripts/install-pi.sh`，檢查項目應全部打勾。
+2. **只檢查**：再跑一次不加旗標的 `scripts/install-pi.sh`，不應改動任何系統設定（`/boot/firmware/config.txt` 的修改時間不變）。
+3. **新專案**：`scripts/new-project.sh blinky ~/blinky && cd ~/blinky && lake exe blinky`。LED 接 GPIO17、按鈕接 GPIO2：按一下切換，按住兩秒結束。
+4. **hwtest**：照每一步印出的接線接好，`lake exe hwtest` 跑完八步，應全部通過（沒有的零件按 `s` 跳過）。故意把 LED 反接，LED 步驟回答 `n`，結果應顯示失敗與原因，結束碼為 1。

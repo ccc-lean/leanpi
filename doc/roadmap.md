@@ -94,12 +94,12 @@
 - 從 `/proc/device-tree/model` 讀型號；GPIO chip 自動偵測（Pi 5 的 `pinctrl-rp1`、Pi 4 的 `pinctrl-bcm2711`、更早的 `pinctrl-bcm2835`），可用 `LEANPI_GPIOCHIP` 指定。
 - 完成標準：用模擬後端與假的 device-tree／sysfs 目錄測試各指令輸出；🔧 實機：各型號偵測正確。
 
-## P8 樹莓派安裝與專案範本（v0.8）
+## P8 樹莓派安裝與專案範本（v0.8）✓
 
 - `scripts/install-pi.sh`：在 64 位元 Raspberry Pi OS 安裝 elan＋Lean v4.37.0（lean-lang.org 連不上時改從 GitHub 下載），選用 nlake；檢查並提示 `gpio`／`i2c`／`spi` 群組、啟用 I2C/SPI 的方法（加旗標才改系統設定）。
 - `scripts/new-project.sh`：建立一個依賴 leanpi 的新專案（含 blink 範例）。
 - `hwtest`：實機互動檢查程式，照 [hardware-test.md](hardware-test.md) 一步一步驗證。
-- 完成標準：腳本在這台機器以 `--dry-run` 跑過、`shellcheck`（若有）無錯；C 介面層以 aarch64 目標編譯通過（若工具可取得）；新專案範本可建置。
+- 完成標準：腳本在這台機器以 `--dry-run` 跑過、`shellcheck`（若有）無錯；C 介面層以 aarch64 目標編譯通過（若工具可取得）；新專案範本可建置。🔧 實機：在真的樹莓派上跑一次安裝腳本與 `hwtest`。
 
 ## P9 發佈就緒（v1.0）
 

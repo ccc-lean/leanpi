@@ -16,31 +16,32 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.7，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.8，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
-1. 安裝 Lean（elan＋Lean v4.37.0）：
+```bash
+git clone https://github.com/ccc-lean/leanpi
+cd leanpi
+scripts/install-pi.sh --all     # 安裝 Lean v4.37.0，加入 gpio／i2c／spi 群組，啟用 I2C、SPI、硬體 PWM
+source ~/.profile               # 讓這個終端機找到 lake
+```
 
-   ```bash
-   curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-aarch64-unknown-linux-gnu.tar.gz | tar xz
-   ./elan-init -y --default-toolchain leanprover/lean4:v4.37.0
-   source ~/.profile
-   ```
+- 只打 `scripts/install-pi.sh` 時，只在家目錄裝 Lean（不用 sudo），系統設定只檢查、不改動，缺什麼會告訴你要加哪個旗標。
+- 加了群組或改了 `config.txt` 要登出再登入、或重開機才生效。
+- 想先看會做什麼：`scripts/install-pi.sh --all --dry-run`。要 nlake 加 `--with-nlake`。
+- 需要 64 位元系統（`uname -m` 印 `aarch64`）；32 位元的 Raspberry Pi OS 沒有官方 Lean 可用。
 
-2. 讓目前的使用者可以存取 GPIO（Raspberry Pi OS 預設的 `pi` 使用者已經在群組裡）：
+裝好後，照 [doc/hardware-test.md](doc/hardware-test.md) 接線，用 `lake exe hwtest` 一步一步檢查 LED、按鈕、PWM、伺服馬達、I2C、SPI、超音波測距（`lake exe hwtest --list` 看全部步驟，`lake exe hwtest led button` 只跑其中幾步）。
 
-   ```bash
-   sudo usermod -aG gpio $USER    # 然後登出再登入
-   ```
+### 開一個自己的專案
 
-3. 取得 leanpi 並跑範例：
+```bash
+scripts/new-project.sh blinky ~/blinky    # 在 ~/blinky 建立依賴 leanpi 的專案
+cd ~/blinky && lake exe blinky            # LED 接 GPIO17、按鈕接 GPIO2：按一下切換，按住兩秒結束
+```
 
-   ```bash
-   git clone https://github.com/ccc-lean/leanpi
-   cd leanpi
-   lake exe blink
-   ```
+產生的 `lakefile.lean` 用本機路徑 `require leanpi`；leanpi 放上 GitHub 後可以改用 `--git https://github.com/ccc-lean/leanpi`。
 
 ## 接線與範例
 
@@ -106,7 +107,7 @@ lake exe leanpi i2cdetect         # 掃描 I2C
 | `LEDBoard` | `on [0, 2]`、`off`、`toggle`、`setValue`、`value`、`blink`、`chase` |
 | `LEDBarGraph` | `setValue 0.6`（−1.0–1.0）、`value`、`litCount` |
 | `TrafficLights` | `red`、`amber`、`green`（各是 `LED`）、`setLight "red"`、`cycle` |
-| `DistanceSensor` | `distance`（公尺）、`measure`、`value`、`inRange`、`waitForInRange`、`whenInRange`、`whenOutOfRange` |
+| `DistanceSensor` | `distance`（公尺）、`measure`、`value`、`inRange`、`waitForInRange`、`whenInRange`、`whenOutOfRange`、`clearHandlers` |
 
 回呼（`whenPressed` 等）在裝置自己的背景執行緒執行；回呼出錯只會印出，不會停掉事件處理。
 
@@ -163,7 +164,7 @@ dtoverlay=pwm-2chan
 ## 開發與測試
 
 ```bash
-scripts/test.sh     # 建置、單元測試（模擬後端）、用模擬後端跑全部範例
+scripts/test.sh     # 建置、單元測試（模擬後端）、用模擬後端跑全部範例與 hwtest --auto
 ```
 
 在一般電腦上能測的都有自動測試；只有實機能驗證的項目列在 [doc/hardware-test.md](doc/hardware-test.md)。

@@ -170,11 +170,11 @@ def run : IO Unit := do
     discard <| IO.wait t
     check "等不到離開（逾時）" !(← s.waitForOutOfRange (timeout := some 0.05))
     let hits ← IO.mkRef 0
-    s.whenOutOfRange (some (hits.modify (· + 1)))
+    s.whenOutOfRange (hits.modify (· + 1))
     sleep 0.05
     d.set (some 0.9)
     check "離開範圍時呼叫回呼" (← eventually (return (← hits.get) == 1))
-    s.whenOutOfRange none
+    s.clearHandlers
     s.close
     check "關閉後釋放" (!(← b.isClaimed 23) && !(← b.isClaimed 24))
     -- 沒接感測器：收不到回聲
