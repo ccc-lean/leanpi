@@ -3,10 +3,12 @@ import tests.Gpio
 import tests.Events
 import tests.PWM
 import tests.I2C
+import tests.SPI
 
 def main : IO UInt32 := do
   LeanPi.Test.Gpio.run
   LeanPi.Test.Events.run
   LeanPi.Test.PWM.run
   LeanPi.Test.I2C.run
+  LeanPi.Test.SPI.run
   LeanPi.Test.summary

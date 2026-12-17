@@ -104,6 +104,20 @@ def factoryFor (chip : System.FilePath) (fourChannelPWM := false) : Factory wher
       probe := fun addr => do checkAddr addr; i2cProbe h addr.toUInt16
       close := h.close
     }
+  spi bus device cfg := do
+    cfg.validate
+    let path := s!"/dev/spidev{bus}.{device}"
+    let h ← try devOpen path catch e =>
+      let howto := if bus == 0 then "sudo raspi-config nonint do_spi 0，或在 config.txt 加 dtparam=spi=on"
+        else s!"在 config.txt 加 dtoverlay=spi{bus}-{device+1}cs"
+      throw <| IO.userError s!"{e}（SPI 要先啟用：{howto}）"
+    try spiConfigure h cfg.mode.toUInt8 cfg.bitsPerWord.toUInt8 cfg.speedHz.toUInt32
+    catch e => h.close; throw e
+    return {
+      bus, device, config := cfg
+      transfer := fun tx => spiTransfer h tx cfg.speedHz.toUInt32 cfg.bitsPerWord.toUInt8
+      close := h.close
+    }
   input pin cfg := do
     let h ← gpioRequestLine chip.toString pin.toUInt32 0 (biasCode cfg.bias) (edgeCode cfg.edges) 0
       cfg.debounceUs.toUInt32 0 consumer

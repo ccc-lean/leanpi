@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.4，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.5，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -55,6 +55,7 @@ def main : IO Unit := do
 | `servo` | 伺服馬達訊號線接 GPIO19，紅線 5V，棕線 GND | `lake exe servo` |
 | `melody` | 無源蜂鳴器接 GPIO13 與 GND | `lake exe melody` |
 | `weather` | BME280／BMP280：SDA → GPIO2、SCL → GPIO3、3.3V、GND | `lake exe weather` |
+| `dimmer` | MCP3008 接 SPI0（CE0），可變電阻接 CH0，LED 接 GPIO18 | `lake exe dimmer` |
 
 沒有樹莓派時：
 
@@ -81,6 +82,9 @@ LEANPI_BACKEND=mock lake exe blink
 | `I2CBus` | `scan` |
 | `I2CDevice` | `readRegister`、`readRegisters`、`writeRegister`、`writeRead`、`readU16` |
 | `BME280.new` | `read`（溫度 °C、氣壓 hPa、濕度 %）、`temperature`、`pressure`、`humidity`；BMP280 自動辨識 |
+| `SPIDevice` | `transfer`、`transferList`、`write`、`read` |
+| `MCP3008`、`MCP3004`、`MCP3208`、`MCP3204` | `rawValue`、`value`（0.0–1.0）、`voltage`、`toAnalog`；可設 `differential` |
+| `AnalogInputDevice`、`Potentiometer` | `value`、`voltage`、`readAverage`、`isActive`、`waitFor` |
 
 回呼（`whenPressed` 等）在裝置自己的背景執行緒執行；回呼出錯只會印出，不會停掉事件處理。
 
@@ -109,6 +113,19 @@ sudo raspi-config nonint do_i2c 0
 let s ← BME280.new (address := 0x76)
 let r ← s.read
 IO.println s!"{fmtFloat r.temperature} °C"
+```
+
+## SPI 與類比輸入
+
+樹莓派沒有類比輸入，要接 SPI 的 ADC（例如 MCP3008）。SPI0：MOSI = GPIO10、MISO = GPIO9、SCLK = GPIO11，CE0 = GPIO8、CE1 = GPIO7。先啟用：
+
+```bash
+sudo raspi-config nonint do_spi 0
+```
+
+```lean
+let pot ← Potentiometer.new (channel := 0)   -- MCP3008 接在 CE0
+IO.println s!"{fmtFloat (← pot.voltage)} V"
 ```
 
 ## PWM

@@ -83,12 +83,20 @@ def device (m : MockRegisters) : MockI2CDevice where
 
 end MockRegisters
 
+/-- 一個模擬的 SPI 裝置：收到送出的位元組（與 SPI 設定），回傳同時收到的同樣長度資料。 -/
+structure MockSPIDevice where
+  transfer : SPIConfig → ByteArray → IO ByteArray
+
 /-- 一塊模擬的板子。 -/
 structure MockBoard where
   pins : IO.Ref (Std.HashMap Nat MockPin)
   nextOwner : IO.Ref Nat
   /-- (匯流排, 位址) → 模擬的 I2C 裝置。 -/
   i2cDevices : IO.Ref (Std.HashMap (Nat × Nat) MockI2CDevice)
+  /-- (匯流排, 晶片選擇) → 模擬的 SPI 裝置。 -/
+  spiDevices : IO.Ref (Std.HashMap (Nat × Nat) MockSPIDevice)
+  /-- 每一筆 SPI 傳輸：(匯流排, 晶片選擇, 送出, 收到)。 -/
+  spiLog : IO.Ref (Array (Nat × Nat × ByteArray × ByteArray))
   /-- 可用的 GPIO 編號是 `0 … numPins-1`（樹莓派排針是 GPIO0–27）。 -/
   numPins : Nat
   /-- 每次輸出改變時印一行到 stdout（給範例用）。 -/
@@ -97,7 +105,11 @@ structure MockBoard where
 namespace MockBoard
 
 def new (numPins : Nat := 28) (verbose := false) : IO MockBoard := do
-  return { pins := ← IO.mkRef {}, nextOwner := ← IO.mkRef 1, i2cDevices := ← IO.mkRef {}, numPins, verbose }
+  let pins ← IO.mkRef {}
+  let i2cDevices ← IO.mkRef {}
+  let spiDevices ← IO.mkRef {}
+  let spiLog ← IO.mkRef #[]
+  return { pins, nextOwner := ← IO.mkRef 1, i2cDevices, spiDevices, spiLog, numPins, verbose }
 
 def getPin (b : MockBoard) (pin : Nat) : IO MockPin :=
   return (← b.pins.get).getD pin {}
@@ -223,8 +235,35 @@ def addI2C (b : MockBoard) (bus addr : Nat) (d : MockI2CDevice) : IO Unit :=
 def removeI2C (b : MockBoard) (bus addr : Nat) : IO Unit :=
   b.i2cDevices.modify (·.erase (bus, addr))
 
+/-- 在模擬的 SPI 匯流排 `bus` 的晶片選擇 `device` 上接一個裝置。 -/
+def addSPI (b : MockBoard) (bus device : Nat) (d : MockSPIDevice) : IO Unit :=
+  b.spiDevices.modify (·.insert (bus, device) d)
+
+def removeSPI (b : MockBoard) (bus device : Nat) : IO Unit :=
+  b.spiDevices.modify (·.erase (bus, device))
+
 def factory (b : MockBoard) : Factory where
   name := "mock"
+  spi bus device cfg := do
+    cfg.validate
+    unless device < 3 do
+      throw <| IO.userError s!"leanpi(mock): open /dev/spidev{bus}.{device}: 裝置不存在（SPI 要先啟用）"
+    let closed ← IO.mkRef false
+    return {
+      bus, device, config := cfg
+      transfer := fun tx => do
+        if ← closed.get then throw <| IO.userError s!"leanpi(mock): SPI{bus}.{device} 已經關閉"
+        -- 沒接裝置時 MISO 沒人驅動，模擬成全部讀到 0
+        let rx ← match (← b.spiDevices.get).get? (bus, device) with
+          | some d => d.transfer cfg tx
+          | none => pure (ByteArray.mk (Array.replicate tx.size 0))
+        let rx := if rx.size == tx.size then rx
+          else ByteArray.mk (Array.ofFn (n := tx.size) fun i => if h : i.val < rx.size then rx[i.val] else 0)
+        b.spiLog.modify (·.push (bus, device, tx, rx))
+        if b.verbose then IO.println s!"[mock] SPI{bus}.{device} → {hexBytes tx} ← {hexBytes rx}"
+        return rx
+      close := closed.set true
+    }
   i2c bus := do
     let closed ← IO.mkRef false
     let check : IO Unit := do

@@ -62,4 +62,12 @@ opaque i2cTransfer (h : @& Handle) (addr : UInt16) (write : @& ByteArray) (readL
 @[extern "leanpi_i2c_probe"]
 opaque i2cProbe (h : @& Handle) (addr : UInt16) : IO Bool
 
+/-- 設定 SPI 模式（0–3）、每字位元數、最高時脈（Hz）。 -/
+@[extern "leanpi_spi_configure"]
+opaque spiConfigure (h : @& Handle) (mode bits : UInt8) (speedHz : UInt32) : IO Unit
+
+/-- 全雙工 SPI 傳輸：送出 `tx`，同時收回同樣長度的資料（`SPI_IOC_MESSAGE`）。 -/
+@[extern "leanpi_spi_transfer"]
+opaque spiTransfer (h : @& Handle) (tx : @& ByteArray) (speedHz : UInt32) (bits : UInt8) : IO ByteArray
+
 end LeanPi.FFI

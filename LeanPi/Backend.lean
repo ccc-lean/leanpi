@@ -100,6 +100,31 @@ structure I2CBusLine where
   probe : (addr : Nat) → IO Bool
   close : IO Unit
 
+/-- SPI 設定。樹莓派的 SPI0 在 GPIO10（MOSI）、GPIO9（MISO）、GPIO11（SCLK），
+晶片選擇 CE0 = GPIO8（裝置 0）、CE1 = GPIO7（裝置 1）。 -/
+structure SPIConfig where
+  /-- SPI 模式 0–3（CPOL、CPHA）。 -/
+  mode : Nat := 0
+  bitsPerWord : Nat := 8
+  speedHz : Nat := 1_000_000
+  deriving Repr, Inhabited, BEq
+
+/-- 檢查 SPI 設定：模式 0–3、每字 1–32 位元、時脈大於 0。 -/
+def SPIConfig.validate (c : SPIConfig) : IO Unit := do
+  unless c.mode < 4 do throw <| IO.userError s!"leanpi: SPI 模式必須是 0–3（收到 {c.mode}）"
+  unless 1 ≤ c.bitsPerWord && c.bitsPerWord ≤ 32 do
+    throw <| IO.userError s!"leanpi: SPI 每字位元數必須是 1–32（收到 {c.bitsPerWord}）"
+  unless c.speedHz > 0 do throw <| IO.userError "leanpi: SPI 時脈必須大於 0"
+
+/-- 一個 SPI 裝置（`/dev/spidevB.C`）。 -/
+structure SPILine where
+  bus : Nat
+  device : Nat
+  config : SPIConfig
+  /-- 全雙工：送出 `tx`，回傳同時收到的同樣長度資料。 -/
+  transfer : (tx : ByteArray) → IO ByteArray
+  close : IO Unit
+
 /-- 腳位工廠：一個後端（Linux、模擬……）。 -/
 structure Factory where
   name : String
@@ -107,5 +132,6 @@ structure Factory where
   input : (pin : Nat) → InputConfig → IO InputLine
   pwm : (pin : Nat) → PWMConfig → IO PWMLine
   i2c : (bus : Nat) → IO I2CBusLine
+  spi : (bus device : Nat) → SPIConfig → IO SPILine
 
 end LeanPi

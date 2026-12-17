@@ -40,3 +40,13 @@
 3. **讀數**：溫度接近室溫、氣壓約 1000 hPa 上下（依海拔）、濕度 20–80 %；對感測器呵氣，濕度與溫度應上升。
 4. **BMP280**：很多標成 BME280 的便宜模組其實是 BMP280，應印出溫度與氣壓、沒有濕度，不報錯。
 5. **沒接裝置**：拔掉模組，應出現「裝置沒有回應：檢查接線…」。
+
+## P5 SPI 與 MCP3008
+
+1. **啟用 SPI**：`sudo raspi-config nonint do_spi 0`，`ls /dev/spidev0.0 /dev/spidev0.1` 存在。
+2. **接線**：MCP3008 的 VDD、VREF → 3.3V；AGND、DGND → GND；CLK → GPIO11；DOUT → GPIO9；DIN → GPIO10；CS/SHDN → GPIO8（CE0）。
+   可變電阻兩端接 3.3V 與 GND，中間腳接 CH0；LED 接 GPIO18。
+3. **讀值**：`lake exe dimmer`，從一端轉到另一端，印出的百分比應從約 0 % 變到約 100 %，電壓從 0 到 3.3 V，LED 跟著變亮。
+4. **接地與接 3.3V**：把 CH1 直接接 GND、CH2 接 3.3V，在 `lake env lean --run` 或小程式裡讀 `MCP3008.new 1`、`MCP3008.new 2` 的 `rawValue`，應約為 0 與 1023。
+5. **沒接晶片**：拔掉 MCP3008，讀值應固定在 0 或 1023 附近亂跳（MISO 懸空），程式不報錯。這是 SPI 的正常行為，硬體上沒有「沒回應」可偵測。
+6. **SPI 沒啟用**：把 `dtparam=spi=on` 拿掉重開機，應出現「SPI 要先啟用：sudo raspi-config nonint do_spi 0…」。

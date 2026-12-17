@@ -70,7 +70,9 @@
 - 模擬 I2C 裝置（暫存器表），含模擬 BME280。
 - 完成標準：以 Bosch 資料手冊的範例校正值驗證溫度 25.08 °C、氣壓 100653.27 Pa；整數版與浮點版濕度公式互相驗證；不存在的匯流排錯誤清楚；🔧 實機：讀到合理的溫溼度。
 
-## P5 SPI 與 MCP3008 類比輸入（v0.5）
+## P5 SPI 與 MCP3008 類比輸入（v0.5）✓
+
+完成，見 [p5-spi.md](p5-spi.md)。模擬的 MCP3xxx 照資料手冊逐位元模擬（起始位元、null bit、高阻抗位元），另加 MCP3004／MCP3204。
 
 - C 介面層：`/dev/spidevB.C`（模式、位元數、速度、全雙工傳輸）。
 - `SPIDevice`；驅動 `MCP3008`（8 通道 10 位元 ADC）、`MCP3208`（12 位元）；`AnalogInputDevice`、`Potentiometer`。

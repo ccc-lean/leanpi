@@ -16,6 +16,7 @@
 #include <linux/gpio.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
+#include <linux/spi/spidev.h>
 
 /* ---------- 檔案描述子 handle（external object） ---------- */
 
@@ -342,4 +343,46 @@ LEAN_EXPORT lean_obj_res leanpi_i2c_probe(b_lean_obj_arg o, uint16_t addr, lean_
   }
   int r = ioctl(h->fd, I2C_SMBUS, &args);
   return lean_io_result_mk_ok(lean_box(r >= 0 ? 1 : 0));
+}
+
+/* ---------- SPI（/dev/spidevB.C） ---------- */
+
+/*
+ * spiConfigure h mode bits speed : IO Unit —— 設定 SPI 模式（0–3）、每字位元數、最高時脈。
+ */
+LEAN_EXPORT lean_obj_res leanpi_spi_configure(b_lean_obj_arg o, uint8_t mode, uint8_t bits, uint32_t speed,
+                                              lean_obj_arg w) {
+  leanpi_handle *h = get_handle(o);
+  if (h->fd < 0) return closed_error();
+  if (ioctl(h->fd, SPI_IOC_WR_MODE, &mode) < 0) return io_errno(errno, "SPI_IOC_WR_MODE");
+  if (ioctl(h->fd, SPI_IOC_WR_BITS_PER_WORD, &bits) < 0) return io_errno(errno, "SPI_IOC_WR_BITS_PER_WORD");
+  if (ioctl(h->fd, SPI_IOC_WR_MAX_SPEED_HZ, &speed) < 0) return io_errno(errno, "SPI_IOC_WR_MAX_SPEED_HZ");
+  return lean_io_result_mk_ok(lean_box(0));
+}
+
+/*
+ * spiTransfer h tx speed bits : IO ByteArray —— 全雙工：送出 tx，同時收回同樣長度的資料。
+ * 一次最多 4096 位元組（spidev 預設的 bufsiz）。
+ */
+LEAN_EXPORT lean_obj_res leanpi_spi_transfer(b_lean_obj_arg o, b_lean_obj_arg tx, uint32_t speed, uint8_t bits,
+                                             lean_obj_arg w) {
+  leanpi_handle *h = get_handle(o);
+  if (h->fd < 0) return closed_error();
+  size_t len = lean_sarray_size(tx);
+  if (len == 0) return lean_io_result_mk_ok(lean_alloc_sarray(1, 0, 0));
+  if (len > 4096) return io_user_error("leanpi: SPI 一次最多傳 4096 個位元組");
+  lean_object *out = lean_alloc_sarray(1, len, len);
+  struct spi_ioc_transfer t;
+  memset(&t, 0, sizeof t);
+  t.tx_buf = (unsigned long)lean_sarray_cptr(tx);
+  t.rx_buf = (unsigned long)lean_sarray_cptr(out);
+  t.len = (uint32_t)len;
+  t.speed_hz = speed;
+  t.bits_per_word = bits;
+  if (ioctl(h->fd, SPI_IOC_MESSAGE(1), &t) < 0) {
+    int err = errno;
+    lean_dec(out);
+    return io_errno(err, "SPI 傳輸");
+  }
+  return lean_io_result_mk_ok(out);
 }

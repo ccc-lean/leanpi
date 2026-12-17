@@ -30,6 +30,10 @@ def hex2 (n : Nat) : String :=
   let d := String.ofList (Nat.toDigits 16 n)
   "0x" ++ (if d.length < 2 then "0" ++ d else d)
 
+/-- 一串位元組的十六進位表示，例如 `"01 80 00"`。 -/
+def hexBytes (bs : ByteArray) : String :=
+  " ".intercalate (bs.toList.map fun b => (hex2 b.toNat).drop 2 |>.toString)
+
 /-- 秒換成奈秒（負數當 0）。 -/
 def secondsToNs (s : Float) : Nat := (max s 0 * 1e9).toUInt64.toNat
 
