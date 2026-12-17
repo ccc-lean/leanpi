@@ -90,6 +90,20 @@ def factoryFor (chip : System.FilePath) (fourChannelPWM := false) : Factory wher
       if let some (pc, ch) ← SysfsPWM.locate pin fourChannelPWM then
         return ← SysfsPWM.open pin pc ch cfg
     SoftPWM.create (← outputLine chip pin {}) cfg
+  i2c bus := do
+    let path := s!"/dev/i2c-{bus}"
+    let h ← try devOpen path catch e =>
+      throw <| IO.userError s!"{e}（I2C 要先啟用：sudo raspi-config nonint do_i2c 0，或在 config.txt 加 dtparam=i2c_arm=on）"
+    let checkAddr (a : Nat) : IO Unit :=
+      unless a < 0x80 do throw <| IO.userError s!"leanpi: I2C 位址 {a} 超出 7 位元範圍"
+    return {
+      bus
+      transfer := fun addr wr n => do
+        checkAddr addr
+        i2cTransfer h addr.toUInt16 wr n.toUInt32
+      probe := fun addr => do checkAddr addr; i2cProbe h addr.toUInt16
+      close := h.close
+    }
   input pin cfg := do
     let h ← gpioRequestLine chip.toString pin.toUInt32 0 (biasCode cfg.bias) (edgeCode cfg.edges) 0
       cfg.debounceUs.toUInt32 0 consumer

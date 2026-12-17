@@ -31,3 +31,12 @@
    若轉不到兩端或會頂住，調整 `minPulseWidth`／`maxPulseWidth`。
 5. **蜂鳴器**：無源蜂鳴器接 GPIO13，`lake exe melody` 聽得出音階。
 6. **馬達**：H 橋（例如 DRV8833）IN1 接 GPIO20、IN2 接 GPIO21，寫一個小程式 `Motor.new 20 21` 呼叫 `forward 0.5`、`backward 0.5`、`stop`，確認正轉、反轉、停止。
+
+## P4 I2C 與 BME280
+
+1. **啟用 I2C**：`sudo raspi-config nonint do_i2c 0`，`ls /dev/i2c-1` 存在。
+2. **掃描**：接上 BME280 模組（VCC 3.3V、GND、SDA → GPIO2、SCL → GPIO3），`lake exe weather` 第一行應列出 `0x76`（或 `0x77`），
+   與 `i2cdetect -y 1`（`sudo apt install i2c-tools`）的結果相同。
+3. **讀數**：溫度接近室溫、氣壓約 1000 hPa 上下（依海拔）、濕度 20–80 %；對感測器呵氣，濕度與溫度應上升。
+4. **BMP280**：很多標成 BME280 的便宜模組其實是 BMP280，應印出溫度與氣壓、沒有濕度，不報錯。
+5. **沒接裝置**：拔掉模組，應出現「裝置沒有回應：檢查接線…」。

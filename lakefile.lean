@@ -2,7 +2,7 @@ import Lake
 open System Lake DSL
 
 package leanpi where
-  version := v!"0.3.0"
+  version := v!"0.4.0"
   description := "像 Python gpiozero 一樣用 Lean 4 控制樹莓派"
   testDriver := "tests"
 
@@ -42,3 +42,6 @@ lean_exe servo where
 
 lean_exe melody where
   root := `examples.Melody
+
+lean_exe weather where
+  root := `examples.Weather

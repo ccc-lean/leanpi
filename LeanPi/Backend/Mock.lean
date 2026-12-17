@@ -39,10 +39,56 @@ structure MockPin where
   owner : Nat := 0
   deriving Inhabited
 
+/-- 一個模擬的 I2C 裝置：收到「寫 `write`、讀 `readLen` 位元組」時回傳讀到的資料。 -/
+structure MockI2CDevice where
+  transfer : (write : ByteArray) → (readLen : Nat) → IO ByteArray
+
+/-- 常見的「暫存器指標」型 I2C 裝置：寫入的第一個位元組設定指標，之後寫入或讀取都從指標開始、自動遞增。 -/
+structure MockRegisters where
+  regs : IO.Ref ByteArray
+  /-- 收到的每一筆寫入（含開頭的暫存器位址）。 -/
+  writes : IO.Ref (Array ByteArray)
+
+namespace MockRegisters
+
+def new (init : List (Nat × UInt8) := []) (size := 256) : IO MockRegisters := do
+  let mut r := ByteArray.mk (Array.replicate size 0)
+  for (a, v) in init do
+    if a < size then r := r.set! a v
+  return { regs := ← IO.mkRef r, writes := ← IO.mkRef #[] }
+
+def get (m : MockRegisters) (a : Nat) : IO UInt8 := return (← m.regs.get).get! a
+def set (m : MockRegisters) (a : Nat) (v : UInt8) : IO Unit := m.regs.modify (·.set! a v)
+
+/-- 把一段位元組放到 `a` 開始的暫存器。 -/
+def setBytes (m : MockRegisters) (a : Nat) (bs : List UInt8) : IO Unit := do
+  for (b, i) in bs.zipIdx do m.set (a + i) b
+
+def device (m : MockRegisters) : MockI2CDevice where
+  transfer write readLen := do
+    let size := (← m.regs.get).size
+    let mut ptr := 0
+    if write.size > 0 then
+      m.writes.modify (·.push write)
+      ptr := write.get! 0 |>.toNat
+      for i in [1:write.size] do
+        m.set ((ptr + i - 1) % size) (write.get! i)
+      ptr := (ptr + write.size - 1) % size
+      if write.size == 1 then ptr := write.get! 0 |>.toNat
+    let regs ← m.regs.get
+    let mut out := ByteArray.empty
+    for i in [0:readLen] do
+      out := out.push (regs.get! ((ptr + i) % size))
+    return out
+
+end MockRegisters
+
 /-- 一塊模擬的板子。 -/
 structure MockBoard where
   pins : IO.Ref (Std.HashMap Nat MockPin)
   nextOwner : IO.Ref Nat
+  /-- (匯流排, 位址) → 模擬的 I2C 裝置。 -/
+  i2cDevices : IO.Ref (Std.HashMap (Nat × Nat) MockI2CDevice)
   /-- 可用的 GPIO 編號是 `0 … numPins-1`（樹莓派排針是 GPIO0–27）。 -/
   numPins : Nat
   /-- 每次輸出改變時印一行到 stdout（給範例用）。 -/
@@ -51,7 +97,7 @@ structure MockBoard where
 namespace MockBoard
 
 def new (numPins : Nat := 28) (verbose := false) : IO MockBoard := do
-  return { pins := ← IO.mkRef {}, nextOwner := ← IO.mkRef 1, numPins, verbose }
+  return { pins := ← IO.mkRef {}, nextOwner := ← IO.mkRef 1, i2cDevices := ← IO.mkRef {}, numPins, verbose }
 
 def getPin (b : MockBoard) (pin : Nat) : IO MockPin :=
   return (← b.pins.get).getD pin {}
@@ -170,8 +216,31 @@ private def setPWM (b : MockBoard) (pin owner : Nat) (f d : Float) : IO Unit := 
     b.modifyPin pin fun p => { p with pwm := (f, d), pwmHistory := p.pwmHistory.push (now, f, d) }
     if b.verbose then IO.println s!"[mock] GPIO{pin} PWM {fmtFloat f} Hz, {fmtFloat (d * 100)}%"
 
+/-- 在模擬的 I2C 匯流排 `bus` 的位址 `addr` 接上一個裝置。 -/
+def addI2C (b : MockBoard) (bus addr : Nat) (d : MockI2CDevice) : IO Unit :=
+  b.i2cDevices.modify (·.insert (bus, addr) d)
+
+def removeI2C (b : MockBoard) (bus addr : Nat) : IO Unit :=
+  b.i2cDevices.modify (·.erase (bus, addr))
+
 def factory (b : MockBoard) : Factory where
   name := "mock"
+  i2c bus := do
+    let closed ← IO.mkRef false
+    let check : IO Unit := do
+      if ← closed.get then throw <| IO.userError s!"leanpi(mock): I2C 匯流排 {bus} 已經關閉"
+    return {
+      bus
+      transfer := fun addr wr n => do
+        check
+        if wr.size == 0 && n == 0 then
+          throw (IO.userError "leanpi: I2C 傳輸至少要寫或讀一個位元組")
+        let some d := (← b.i2cDevices.get).get? (bus, addr)
+          | throw (IO.userError s!"leanpi(mock): I2C 位址 {hex2 addr} 傳輸失敗：裝置沒有回應：檢查接線、位址（i2cdetect）、電源")
+        d.transfer wr n
+      probe := fun addr => do check; return (← b.i2cDevices.get).contains (bus, addr)
+      close := closed.set true
+    }
   pwm pin cfg := do
     let o ← b.claim pin .pwm
     b.setPWM pin o cfg.frequency cfg.dutyCycle

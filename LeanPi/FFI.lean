@@ -47,3 +47,19 @@ opaque gpioSet (h : @& Handle) (value : Bool) : IO Unit
 opaque gpioReadEvent (h : @& Handle) (timeoutMs : UInt32) : IO UInt64
 
 end LeanPi.FFI
+
+namespace LeanPi.FFI
+
+/-- 以讀寫模式打開一個裝置檔（`/dev/i2c-1`、`/dev/spidev0.0`）。 -/
+@[extern "leanpi_dev_open"]
+opaque devOpen (path : @& String) : IO Handle
+
+/-- 寫 `write`，再以重複啟動讀 `readLen` 個位元組（`I2C_RDWR`）。 -/
+@[extern "leanpi_i2c_transfer"]
+opaque i2cTransfer (h : @& Handle) (addr : UInt16) (write : @& ByteArray) (readLen : UInt32) : IO ByteArray
+
+/-- 探測位址上有沒有裝置（同 i2cdetect 的方法）。 -/
+@[extern "leanpi_i2c_probe"]
+opaque i2cProbe (h : @& Handle) (addr : UInt16) : IO Bool
+
+end LeanPi.FFI

@@ -14,6 +14,8 @@
 #include <time.h>
 #include <unistd.h>
 #include <linux/gpio.h>
+#include <linux/i2c.h>
+#include <linux/i2c-dev.h>
 
 /* ---------- 檔案描述子 handle（external object） ---------- */
 
@@ -252,4 +254,92 @@ LEAN_EXPORT lean_obj_res leanpi_gpio_read_event(b_lean_obj_arg o, uint32_t timeo
   uint64_t ts = ev.timestamp_ns & ((UINT64_C(1) << 62) - 1);
   if (ts == 0) ts = 1;
   return lean_io_result_mk_ok(lean_box_uint64((ts << 2) | kind));
+}
+
+/* ---------- I2C（/dev/i2c-N） ---------- */
+
+LEAN_EXPORT lean_obj_res leanpi_dev_open(b_lean_obj_arg path, lean_obj_arg w) {
+  const char *p = lean_string_cstr(path);
+  int fd = open(p, O_RDWR | O_CLOEXEC);
+  if (fd < 0) {
+    char buf[300];
+    snprintf(buf, sizeof buf, "open %s", p);
+    return io_errno(errno, buf);
+  }
+  return lean_io_result_mk_ok(mk_handle(fd));
+}
+
+/*
+ * i2cTransfer h addr write readLen : IO ByteArray
+ * 寫入 write（可為空），再以重複啟動（repeated start）讀 readLen 個位元組（可為 0），一次 I2C_RDWR 完成。
+ */
+LEAN_EXPORT lean_obj_res leanpi_i2c_transfer(b_lean_obj_arg o, uint16_t addr, b_lean_obj_arg wr,
+                                             uint32_t rd_len, lean_obj_arg w) {
+  leanpi_handle *h = get_handle(o);
+  if (h->fd < 0) return closed_error();
+  size_t wlen = lean_sarray_size(wr);
+  if (wlen == 0 && rd_len == 0) return io_user_error("leanpi: I2C 傳輸至少要寫或讀一個位元組");
+  if (wlen > 8192 || rd_len > 8192) return io_user_error("leanpi: I2C 一次最多傳 8192 個位元組");
+  lean_object *out = lean_alloc_sarray(1, rd_len, rd_len);
+  struct i2c_msg msgs[2];
+  unsigned n = 0;
+  if (wlen > 0) {
+    msgs[n].addr = addr;
+    msgs[n].flags = 0;
+    msgs[n].len = (uint16_t)wlen;
+    msgs[n].buf = lean_sarray_cptr(wr);
+    n++;
+  }
+  if (rd_len > 0) {
+    msgs[n].addr = addr;
+    msgs[n].flags = I2C_M_RD;
+    msgs[n].len = (uint16_t)rd_len;
+    msgs[n].buf = lean_sarray_cptr(out);
+    n++;
+  }
+  struct i2c_rdwr_ioctl_data data;
+  data.msgs = msgs;
+  data.nmsgs = n;
+  if (ioctl(h->fd, I2C_RDWR, &data) < 0) {
+    int err = errno;
+    lean_dec(out);
+    char buf[100];
+    snprintf(buf, sizeof buf, "I2C 位址 0x%02x 傳輸失敗", addr);
+    if (err == ENXIO || err == EREMOTEIO || err == EIO) {
+      char msg[300];
+      snprintf(msg, sizeof msg, "leanpi: %s: %s (errno %d)；裝置沒有回應：檢查接線、位址（i2cdetect）、電源", buf,
+               strerror(err), err);
+      return io_user_error(msg);
+    }
+    return io_errno(err, buf);
+  }
+  return lean_io_result_mk_ok(out);
+}
+
+/*
+ * i2cProbe h addr : IO Bool —— 跟 i2cdetect 一樣：0x30–0x37、0x50–0x5f 用讀一個位元組，其他用 SMBus quick write。
+ */
+LEAN_EXPORT lean_obj_res leanpi_i2c_probe(b_lean_obj_arg o, uint16_t addr, lean_obj_arg w) {
+  leanpi_handle *h = get_handle(o);
+  if (h->fd < 0) return closed_error();
+  if (ioctl(h->fd, I2C_SLAVE, (unsigned long)addr) < 0) {
+    if (errno == EBUSY) return lean_io_result_mk_ok(lean_box(1)); /* 已被核心驅動程式使用，表示有裝置 */
+    return io_errno(errno, "I2C_SLAVE");
+  }
+  struct i2c_smbus_ioctl_data args;
+  union i2c_smbus_data data;
+  memset(&data, 0, sizeof data);
+  if ((addr >= 0x30 && addr <= 0x37) || (addr >= 0x50 && addr <= 0x5f)) {
+    args.read_write = I2C_SMBUS_READ;
+    args.command = 0;
+    args.size = I2C_SMBUS_BYTE;
+    args.data = &data;
+  } else {
+    args.read_write = I2C_SMBUS_WRITE;
+    args.command = 0;
+    args.size = I2C_SMBUS_QUICK;
+    args.data = NULL;
+  }
+  int r = ioctl(h->fd, I2C_SMBUS, &args);
+  return lean_io_result_mk_ok(lean_box(r >= 0 ? 1 : 0));
 }

@@ -9,3 +9,5 @@ import LeanPi.Core
 import LeanPi.Device.Output
 import LeanPi.Device.Input
 import LeanPi.Device.PWM
+import LeanPi.Device.I2C
+import LeanPi.Device.BME280

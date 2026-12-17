@@ -91,11 +91,21 @@ structure PWMLine where
   dutyCycle : IO Float
   close : IO Unit
 
+/-- 一條 I2C 匯流排。位址是 7 位元（0x03–0x77）。 -/
+structure I2CBusLine where
+  bus : Nat
+  /-- 寫 `write`，再以重複啟動讀 `readLen` 個位元組。 -/
+  transfer : (addr : Nat) → (write : ByteArray) → (readLen : Nat) → IO ByteArray
+  /-- 位址上有沒有裝置回應。 -/
+  probe : (addr : Nat) → IO Bool
+  close : IO Unit
+
 /-- 腳位工廠：一個後端（Linux、模擬……）。 -/
 structure Factory where
   name : String
   output : (pin : Nat) → OutputConfig → IO OutputLine
   input : (pin : Nat) → InputConfig → IO InputLine
   pwm : (pin : Nat) → PWMConfig → IO PWMLine
+  i2c : (bus : Nat) → IO I2CBusLine
 
 end LeanPi

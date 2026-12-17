@@ -25,6 +25,11 @@ def fmtFloat (x : Float) (digits : Nat := 2) : String :=
   let fs := String.ofList (fs.toList.reverse.dropWhile (· == '0')).reverse
   (if neg && n != 0 then "-" else "") ++ toString ip ++ (if fs.isEmpty then "" else "." ++ fs)
 
+/-- 以兩位十六進位表示，例如 `hex2 0x76` = `"0x76"`。 -/
+def hex2 (n : Nat) : String :=
+  let d := String.ofList (Nat.toDigits 16 n)
+  "0x" ++ (if d.length < 2 then "0" ++ d else d)
+
 /-- 秒換成奈秒（負數當 0）。 -/
 def secondsToNs (s : Float) : Nat := (max s 0 * 1e9).toUInt64.toNat
 

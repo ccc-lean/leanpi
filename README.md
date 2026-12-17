@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.3，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.4，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -54,6 +54,7 @@ def main : IO Unit := do
 | `pulse` | LED 接 GPIO18（呼吸燈） | `lake exe pulse` |
 | `servo` | 伺服馬達訊號線接 GPIO19，紅線 5V，棕線 GND | `lake exe servo` |
 | `melody` | 無源蜂鳴器接 GPIO13 與 GND | `lake exe melody` |
+| `weather` | BME280／BMP280：SDA → GPIO2、SCL → GPIO3、3.3V、GND | `lake exe weather` |
 
 沒有樹莓派時：
 
@@ -77,6 +78,9 @@ LEANPI_BACKEND=mock lake exe blink
 | `Servo` | `setValue (some 0.5)`、`min`、`mid`、`max`、`detach` |
 | `AngularServo` | `setAngle 45`、`angle` |
 | `Motor` | `forward 0.5`、`backward`、`stop`、`reverse`、`value` |
+| `I2CBus` | `scan` |
+| `I2CDevice` | `readRegister`、`readRegisters`、`writeRegister`、`writeRead`、`readU16` |
+| `BME280.new` | `read`（溫度 °C、氣壓 hPa、濕度 %）、`temperature`、`pressure`、`humidity`；BMP280 自動辨識 |
 
 回呼（`whenPressed` 等）在裝置自己的背景執行緒執行；回呼出錯只會印出，不會停掉事件處理。
 
@@ -92,6 +96,20 @@ LEANPI_BACKEND=mock lake exe blink
 | `LEANPI_PWM` | 設成 `software` 時全部用軟體 PWM |
 | `LEANPI_PWM_PINS` | 用硬體 PWM 的腳，預設 `18,19` |
 | `LEANPI_PWMCHIP` | 指定 pwmchip，例如 `/sys/class/pwm/pwmchip2` |
+
+## I2C
+
+樹莓派的 I2C 在 GPIO2（SDA）、GPIO3（SCL），先啟用：
+
+```bash
+sudo raspi-config nonint do_i2c 0
+```
+
+```lean
+let s ← BME280.new (address := 0x76)
+let r ← s.read
+IO.println s!"{fmtFloat r.temperature} °C"
+```
 
 ## PWM
 

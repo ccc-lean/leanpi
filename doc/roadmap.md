@@ -60,7 +60,9 @@
 - `PWMOutputDevice`、`PWMLED`（brightness、pulse、blink 漸變）、`TonalBuzzer`、`Servo`、`AngularServo`、`Motor`（兩腳 H 橋，速度用 PWM）。
 - 完成標準：sysfs 後端對「假的 sysfs 目錄」測試寫入的 period／duty_cycle／enable；Servo 角度與脈寬換算測試；軟體 PWM 用模擬後端量工作週期；🔧 實機：LED 亮度、伺服角度、硬體 PWM overlay 設定。
 
-## P4 I2C 與 BME280/BMP280 感測器（v0.4）
+## P4 I2C 與 BME280/BMP280 感測器（v0.4）✓
+
+完成，見 [p4-i2c.md](p4-i2c.md)。氣壓的整數版結果是 100653.25 Pa（Q24.8 = 25767233，另以獨立的 Python 實作驗證），與資料手冊浮點版的 100653.27 Pa 相差 0.02 Pa。
 
 - C 介面層：`/dev/i2c-N`、`I2C_RDWR`（寫後重複啟動讀）、位址探測。
 - `I2CBus`／`I2CDevice`（SMBus 風格的讀寫暫存器）、`scan`。
