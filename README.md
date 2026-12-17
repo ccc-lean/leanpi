@@ -1,0 +1,86 @@
+# leanpi：像 Python gpiozero 一樣用 Lean 4 控制樹莓派
+
+```lean
+import LeanPi
+open LeanPi
+
+def main : IO Unit := do
+  let led ← LED.new 17
+  let btn ← Button.new 2
+  btn.waitForPress
+  led.blink (onTime := 0.5) (offTime := 0.5) (n := some 3) (background := false)
+```
+
+- 裝置名稱與方法沿用 [gpiozero](https://gpiozero.readthedocs.io/)：`LED`、`Button`、`Buzzer`……
+- 直接用 Linux 核心的 GPIO 字元裝置（`/dev/gpiochipN`），不需要 libgpiod，**樹莓派 5 也能用**。
+- 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
+- 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
+
+目前版本 v0.1，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+
+## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
+
+1. 安裝 Lean（elan＋Lean v4.37.0）：
+
+   ```bash
+   curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-aarch64-unknown-linux-gnu.tar.gz | tar xz
+   ./elan-init -y --default-toolchain leanprover/lean4:v4.37.0
+   source ~/.profile
+   ```
+
+2. 讓目前的使用者可以存取 GPIO（Raspberry Pi OS 預設的 `pi` 使用者已經在群組裡）：
+
+   ```bash
+   sudo usermod -aG gpio $USER    # 然後登出再登入
+   ```
+
+3. 取得 leanpi 並跑範例：
+
+   ```bash
+   git clone https://github.com/ccc-lean/leanpi
+   cd leanpi
+   lake exe blink
+   ```
+
+## 接線與範例
+
+腳位一律用 **BCM 編號**（排針旁印的 GPIOxx），不是實體腳號。
+
+| 範例 | 接線 | 執行 |
+|---|---|---|
+| `blink` | GPIO17 → 330Ω → LED → GND | `lake exe blink` |
+| `button` | 按鈕接 GPIO2 與 GND；LED 同上 | `lake exe button` |
+
+沒有樹莓派時：
+
+```bash
+LEANPI_BACKEND=mock lake exe blink
+```
+
+## 裝置一覽
+
+| 裝置 | 主要方法 |
+|---|---|
+| `DigitalOutputDevice` | `on`、`off`、`toggle`、`value`、`blink`、`close` |
+| `LED` | 同上，加 `isLit` |
+| `Buzzer` | 同上，加 `beep` |
+| `DigitalInputDevice` | `value`、`waitForActive`、`waitForInactive`（加 `For` 可設逾時秒數）、`close` |
+| `Button` | `isPressed`、`waitForPress`、`waitForRelease`、`waitForPressFor 5.0` |
+
+每個裝置的建構子都可以加 `(factory := some f)` 指定後端；不給就用預設後端。用完記得 `close`，或用 `withLED`、`withButton`。
+
+## 環境變數
+
+| 變數 | 作用 |
+|---|---|
+| `LEANPI_BACKEND` | `linux`（預設）或 `mock` |
+| `LEANPI_GPIOCHIP` | 指定 GPIO chip，例如 `/dev/gpiochip4`（預設自動偵測樹莓派的主 GPIO 控制器） |
+| `LEANPI_MOCK_VERBOSE` | 設成 `0` 時模擬板不印出輸出變化 |
+
+## 開發與測試
+
+```bash
+scripts/test.sh     # 建置、單元測試（模擬後端）、用模擬後端跑全部範例
+```
+
+在一般電腦上能測的都有自動測試；只有實機能驗證的項目列在 [doc/hardware-test.md](doc/hardware-test.md)。

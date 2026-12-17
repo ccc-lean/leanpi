@@ -1,0 +1,171 @@
+import LeanPi.Backend
+import Std.Data.HashMap
+
+/-!
+# 模擬後端
+
+沒有樹莓派也能跑程式與測試：
+
+- 輸出腳：記錄每次寫入（時間戳、電位），可用 `MockBoard.level`、`MockBoard.history` 查。
+- 輸入腳：用 `MockBoard.drive` 模擬外部訊號（例如按下按鈕 = 把腳拉到低電位），
+  沒有外部訊號時依偏壓（上拉讀到高、下拉讀到低）。有開邊緣偵測時會產生事件。
+- 跟核心一樣，同一隻腳不能同時被申請兩次。
+-/
+namespace LeanPi
+
+inductive MockMode where
+  | free
+  | input (cfg : InputConfig)
+  | output
+  deriving Inhabited
+
+structure MockPin where
+  mode : MockMode := .free
+  /-- 外部電路驅動的電位；`none` 表示沒人驅動（懸空）。 -/
+  driven : Option Bool := none
+  /-- 輸出腳目前輸出的電位。 -/
+  out : Bool := false
+  /-- 尚未被讀走的邊緣事件。 -/
+  events : Array LineEvent := #[]
+  /-- 輸出腳的寫入歷史：(CLOCK_MONOTONIC 奈秒, 電位)。 -/
+  history : Array (Nat × Bool) := #[]
+  /-- 目前持有這隻腳的申請編號（關閉舊的 handle 不會影響後來的申請）。 -/
+  owner : Nat := 0
+  deriving Inhabited
+
+/-- 一塊模擬的板子。 -/
+structure MockBoard where
+  pins : IO.Ref (Std.HashMap Nat MockPin)
+  nextOwner : IO.Ref Nat
+  /-- 可用的 GPIO 編號是 `0 … numPins-1`（樹莓派排針是 GPIO0–27）。 -/
+  numPins : Nat
+  /-- 每次輸出改變時印一行到 stdout（給範例用）。 -/
+  verbose : Bool
+
+namespace MockBoard
+
+def new (numPins : Nat := 28) (verbose := false) : IO MockBoard := do
+  return { pins := ← IO.mkRef {}, nextOwner := ← IO.mkRef 1, numPins, verbose }
+
+def getPin (b : MockBoard) (pin : Nat) : IO MockPin :=
+  return (← b.pins.get).getD pin {}
+
+private def modifyPin (b : MockBoard) (pin : Nat) (f : MockPin → MockPin) : IO Unit :=
+  b.pins.modify fun m => m.insert pin (f (m.getD pin {}))
+
+/-- 一隻腳目前的實體電位。 -/
+def levelOf (p : MockPin) : Bool :=
+  match p.mode with
+  | .output => p.out
+  | .input cfg =>
+    match p.driven with
+    | some v => v
+    | none => cfg.bias == .pullUp
+  | .free => p.driven.getD false
+
+def level (b : MockBoard) (pin : Nat) : IO Bool :=
+  return levelOf (← b.getPin pin)
+
+/-- 輸出腳的寫入歷史（只含電位真的改變的寫入）。 -/
+def history (b : MockBoard) (pin : Nat) : IO (Array (Nat × Bool)) :=
+  return (← b.getPin pin).history
+
+def clearHistory (b : MockBoard) (pin : Nat) : IO Unit :=
+  b.modifyPin pin fun p => { p with history := #[] }
+
+/-- 這隻腳現在有沒有被申請。 -/
+def isClaimed (b : MockBoard) (pin : Nat) : IO Bool := do
+  match (← b.getPin pin).mode with
+  | .free => return false
+  | _ => return true
+
+private def edgeWanted (cfg : InputConfig) (e : Edge) : Bool :=
+  match cfg.edges, e with
+  | .both, _ => true
+  | .rising, .rising => true
+  | .falling, .falling => true
+  | _, _ => false
+
+/-- 模擬外部電路：把腳驅動到 `v`（`none` = 放開，回到偏壓決定的電位）。
+有開邊緣偵測且電位改變時，產生事件。 -/
+def drive (b : MockBoard) (pin : Nat) (v : Option Bool) : IO Unit := do
+  let now ← IO.monoNanosNow
+  b.modifyPin pin fun p =>
+    let before := levelOf p
+    let p := { p with driven := v }
+    let after := levelOf p
+    match p.mode with
+    | .input cfg =>
+      if before != after then
+        let e := if after then Edge.rising else Edge.falling
+        if edgeWanted cfg e then { p with events := p.events.push { edge := e, timestampNs := now } }
+        else p
+      else p
+    | _ => p
+
+/-- 接一個按鈕到 GND 的情況：按下 = 低電位。 -/
+def press (b : MockBoard) (pin : Nat) : IO Unit := b.drive pin (some false)
+def release (b : MockBoard) (pin : Nat) : IO Unit := b.drive pin none
+
+private def claim (b : MockBoard) (pin : Nat) (mode : MockMode) : IO Nat := do
+  if pin ≥ b.numPins then
+    throw <| IO.userError s!"leanpi(mock): GPIO{pin} 不存在（0–{b.numPins - 1}）"
+  if ← b.isClaimed pin then
+    throw <| IO.userError s!"leanpi(mock): GPIO{pin} 已經被使用（Device or resource busy）"
+  let owner ← b.nextOwner.modifyGet fun n => (n, n + 1)
+  b.modifyPin pin fun p => { p with mode, events := #[], owner }
+  return owner
+
+private def release' (b : MockBoard) (pin owner : Nat) : IO Unit :=
+  b.modifyPin pin fun p =>
+    if p.owner == owner then { p with mode := .free, events := #[], owner := 0 } else p
+
+private def checkOwner (b : MockBoard) (pin owner : Nat) : IO MockPin := do
+  let p ← b.getPin pin
+  if p.owner != owner then
+    throw <| IO.userError s!"leanpi(mock): GPIO{pin} 已經關閉"
+  return p
+
+private def writeOut (b : MockBoard) (pin owner : Nat) (v : Bool) : IO Unit := do
+  let p ← b.checkOwner pin owner
+  if p.out != v || p.history.isEmpty then
+    let now ← IO.monoNanosNow
+    b.modifyPin pin fun p => { p with out := v, history := p.history.push (now, v) }
+    if b.verbose then IO.println s!"[mock] GPIO{pin} → {if v then 1 else 0}"
+
+/-- 從佇列取一個事件，最多等 `timeoutMs` 毫秒。 -/
+private partial def waitEvent (b : MockBoard) (pin owner : Nat) (deadline : Nat) : IO (Option LineEvent) := do
+  let p ← b.checkOwner pin owner
+  if h : 0 < p.events.size then
+    let e := p.events[0]
+    b.modifyPin pin fun p => { p with events := p.events.extract 1 p.events.size }
+    return some e
+  if (← IO.monoNanosNow) ≥ deadline then return none
+  IO.sleep 1
+  waitEvent b pin owner deadline
+
+def factory (b : MockBoard) : Factory where
+  name := "mock"
+  output pin cfg := do
+    let o ← b.claim pin .output
+    b.writeOut pin o cfg.initial
+    return {
+      pin
+      write := b.writeOut pin o
+      read := do let p ← b.checkOwner pin o; return levelOf p
+      close := b.release' pin o
+    }
+  input pin cfg := do
+    let o ← b.claim pin (.input cfg)
+    return {
+      pin
+      read := do let p ← b.checkOwner pin o; return levelOf p
+      waitEvent := fun timeoutMs => do
+        if cfg.edges == .none then
+          throw <| IO.userError s!"leanpi: GPIO{pin} 申請時沒有開邊緣偵測"
+        b.waitEvent pin o ((← IO.monoNanosNow) + timeoutMs * 1000000)
+      close := b.release' pin o
+    }
+
+end MockBoard
+end LeanPi
