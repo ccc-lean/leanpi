@@ -4,6 +4,7 @@ import tests.Events
 import tests.PWM
 import tests.I2C
 import tests.SPI
+import tests.Composite
 
 def main : IO UInt32 := do
   LeanPi.Test.Gpio.run
@@ -11,4 +12,5 @@ def main : IO UInt32 := do
   LeanPi.Test.PWM.run
   LeanPi.Test.I2C.run
   LeanPi.Test.SPI.run
+  LeanPi.Test.Composite.run
   LeanPi.Test.summary

@@ -79,7 +79,9 @@
 - 模擬 SPI 裝置（回呼），含模擬 MCP3008。
 - 完成標準：傳送位元組與解碼測試；🔧 實機：轉可變電阻讀值變化。
 
-## P6 常用複合裝置（v0.6）
+## P6 常用複合裝置（v0.6）✓
+
+完成，見 [p6-composite.md](p6-composite.md)。另加 `LEDBoard.chase`、`TrafficLights.cycle`、`RGBLED.setColorName`；紅綠燈的 `show` 因為是 Lean 關鍵字改叫 `setLight`。
 
 - `RGBLED`（PWM 三色）、`LEDBoard`、`LEDBarGraph`、`TrafficLights`、`DistanceSensor`（HC-SR04，用事件時間戳量脈寬）。
 - 完成標準：模擬後端測試各裝置的腳位狀態；距離換算測試；🔧 實機：超音波測距。

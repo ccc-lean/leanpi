@@ -50,3 +50,13 @@
 4. **接地與接 3.3V**：把 CH1 直接接 GND、CH2 接 3.3V，在 `lake env lean --run` 或小程式裡讀 `MCP3008.new 1`、`MCP3008.new 2` 的 `rawValue`，應約為 0 與 1023。
 5. **沒接晶片**：拔掉 MCP3008，讀值應固定在 0 或 1023 附近亂跳（MISO 懸空），程式不報錯。這是 SPI 的正常行為，硬體上沒有「沒回應」可偵測。
 6. **SPI 沒啟用**：把 `dtparam=spi=on` 拿掉重開機，應出現「SPI 要先啟用：sudo raspi-config nonint do_spi 0…」。
+
+## P6 複合裝置
+
+1. **RGB LED**：R → GPIO16、G → GPIO20、B → GPIO21（各經 220Ω），`lake exe rgb`，顏色依序是紅、綠、藍、黃、青、洋紅、橘、白，最後紅藍漸變。
+   顏色全反的話是共陽極的 LED，`RGBLED.new` 加 `activeHigh := false`。
+2. **紅綠燈**：紅 → GPIO22、黃 → GPIO27、綠 → GPIO17，按鈕接 GPIO26 與 GND，`lake exe traffic`；綠燈時按按鈕，應換成黃、紅、紅黃，再回到綠，共三輪。
+3. **超音波測距**：HC-SR04 的 VCC → 5V、GND → GND、TRIG → GPIO23、ECHO → 1kΩ → GPIO24 → 2kΩ → GND（**一定要分壓**），
+   五顆 LED 接 GPIO5、6、13、19、26，`lake exe distance 20`。手放在 10、30、50 公分（用尺量），印出的距離誤差應在 1–2 公分內；手越近亮越多顆。
+4. **沒東西**：對著空曠處，應印出 100 cm（`maxDistance`）。
+5. **沒接 ECHO**：拔掉 ECHO 線，應印出 100 cm，程式不當掉（每次量約等 0.05 秒逾時）。

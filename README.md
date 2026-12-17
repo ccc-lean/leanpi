@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.5，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.6，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -56,6 +56,9 @@ def main : IO Unit := do
 | `melody` | 無源蜂鳴器接 GPIO13 與 GND | `lake exe melody` |
 | `weather` | BME280／BMP280：SDA → GPIO2、SCL → GPIO3、3.3V、GND | `lake exe weather` |
 | `dimmer` | MCP3008 接 SPI0（CE0），可變電阻接 CH0，LED 接 GPIO18 | `lake exe dimmer` |
+| `rgb` | 三色 LED：R → GPIO16、G → GPIO20、B → GPIO21，共用腳接 GND | `lake exe rgb` |
+| `traffic` | 紅 → GPIO22、黃 → GPIO27、綠 → GPIO17；按鈕接 GPIO26 與 GND | `lake exe traffic` |
+| `distance` | HC-SR04：TRIG → GPIO23、ECHO → 分壓 → GPIO24；LED 長條圖接 GPIO5、6、13、19、26 | `lake exe distance` |
 
 沒有樹莓派時：
 
@@ -85,6 +88,11 @@ LEANPI_BACKEND=mock lake exe blink
 | `SPIDevice` | `transfer`、`transferList`、`write`、`read` |
 | `MCP3008`、`MCP3004`、`MCP3208`、`MCP3204` | `rawValue`、`value`（0.0–1.0）、`voltage`、`toAnalog`；可設 `differential` |
 | `AnalogInputDevice`、`Potentiometer` | `value`、`voltage`、`readAverage`、`isActive`、`waitFor` |
+| `RGBLED` | `setColor (1, 0.5, 0)`、`setColorName "orange"`、`color`、`on`、`off`、`toggle`、`blink`、`pulse` |
+| `LEDBoard` | `on [0, 2]`、`off`、`toggle`、`setValue`、`value`、`blink`、`chase` |
+| `LEDBarGraph` | `setValue 0.6`（−1.0–1.0）、`value`、`litCount` |
+| `TrafficLights` | `red`、`amber`、`green`（各是 `LED`）、`setLight "red"`、`cycle` |
+| `DistanceSensor` | `distance`（公尺）、`measure`、`value`、`inRange`、`waitForInRange`、`whenInRange`、`whenOutOfRange` |
 
 回呼（`whenPressed` 等）在裝置自己的背景執行緒執行；回呼出錯只會印出，不會停掉事件處理。
 

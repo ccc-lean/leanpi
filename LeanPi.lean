@@ -13,3 +13,5 @@ import LeanPi.Device.I2C
 import LeanPi.Device.BME280
 import LeanPi.Device.SPI
 import LeanPi.Device.MCP3xxx
+import LeanPi.Device.Boards
+import LeanPi.Device.Distance

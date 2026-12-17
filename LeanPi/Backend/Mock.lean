@@ -97,6 +97,8 @@ structure MockBoard where
   spiDevices : IO.Ref (Std.HashMap (Nat × Nat) MockSPIDevice)
   /-- 每一筆 SPI 傳輸：(匯流排, 晶片選擇, 送出, 收到)。 -/
   spiLog : IO.Ref (Array (Nat × Nat × ByteArray × ByteArray))
+  /-- 輸出腳電位改變時呼叫的模擬電路（例如模擬的超音波感測器在觸發腳變低時送回聲波脈衝）。 -/
+  outputHooks : IO.Ref (Std.HashMap Nat (Bool → IO Unit))
   /-- 可用的 GPIO 編號是 `0 … numPins-1`（樹莓派排針是 GPIO0–27）。 -/
   numPins : Nat
   /-- 每次輸出改變時印一行到 stdout（給範例用）。 -/
@@ -109,7 +111,8 @@ def new (numPins : Nat := 28) (verbose := false) : IO MockBoard := do
   let i2cDevices ← IO.mkRef {}
   let spiDevices ← IO.mkRef {}
   let spiLog ← IO.mkRef #[]
-  return { pins, nextOwner := ← IO.mkRef 1, i2cDevices, spiDevices, spiLog, numPins, verbose }
+  let outputHooks ← IO.mkRef {}
+  return { pins, nextOwner := ← IO.mkRef 1, i2cDevices, spiDevices, spiLog, outputHooks, numPins, verbose }
 
 def getPin (b : MockBoard) (pin : Nat) : IO MockPin :=
   return (← b.pins.get).getD pin {}
@@ -163,8 +166,10 @@ private def edgeWanted (cfg : InputConfig) (e : Edge) : Bool :=
 
 /-- 模擬外部電路：把腳驅動到 `v`（`none` = 放開，回到偏壓決定的電位）。
 有開邊緣偵測且電位改變時，產生事件。 -/
-def drive (b : MockBoard) (pin : Nat) (v : Option Bool) : IO Unit := do
-  let now ← IO.monoNanosNow
+def drive (b : MockBoard) (pin : Nat) (v : Option Bool) (timestampNs : Option Nat := none) : IO Unit := do
+  let now ← match timestampNs with
+    | some t => pure t
+    | none => IO.monoNanosNow
   b.modifyPin pin fun p =>
     let before := levelOf p
     let p := { p with driven := v }
@@ -177,6 +182,10 @@ def drive (b : MockBoard) (pin : Nat) (v : Option Bool) : IO Unit := do
         else p
       else p
     | _ => p
+
+/-- 在輸出腳 `pin` 接上一段模擬電路：電位改變時呼叫 `h 新電位`（在寫入的執行緒裡同步執行）。 -/
+def onOutput (b : MockBoard) (pin : Nat) (h : Bool → IO Unit) : IO Unit :=
+  b.outputHooks.modify (·.insert pin h)
 
 /-- 接一個按鈕到 GND 的情況：按下 = 低電位。 -/
 def press (b : MockBoard) (pin : Nat) : IO Unit := b.drive pin (some false)
@@ -207,6 +216,8 @@ private def writeOut (b : MockBoard) (pin owner : Nat) (v : Bool) : IO Unit := d
     let now ← IO.monoNanosNow
     b.modifyPin pin fun p => { p with out := v, history := p.history.push (now, v) }
     if b.verbose then IO.println s!"[mock] GPIO{pin} → {if v then 1 else 0}"
+    if p.out != v then
+      if let some h := (← b.outputHooks.get).get? pin then h v
 
 /-- 從佇列取一個事件，最多等 `timeoutMs` 毫秒。 -/
 private partial def waitEvent (b : MockBoard) (pin owner : Nat) (deadline : Nat) : IO (Option LineEvent) := do
