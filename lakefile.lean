@@ -2,7 +2,7 @@ import Lake
 open System Lake DSL
 
 package leanpi where
-  version := v!"0.8.0"
+  version := v!"1.0.0"
   description := "像 Python gpiozero 一樣用 Lean 4 控制樹莓派"
   testDriver := "tests"
 

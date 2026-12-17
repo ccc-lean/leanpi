@@ -82,7 +82,7 @@ static lean_obj_res io_user_error(const char *msg) {
 }
 
 static lean_obj_res closed_error(void) {
-  return io_user_error("leanpi: handle already closed");
+  return io_user_error("leanpi: 這個裝置已經關閉了（close 之後不能再用）");
 }
 
 /* close : Handle → IO Unit（重複關閉不會出錯） */
@@ -202,7 +202,7 @@ LEAN_EXPORT lean_obj_res leanpi_gpio_request_line(b_lean_obj_arg chip, uint32_t 
     return io_errno(err, buf);
   }
   close(cfd);
-  if (req.fd < 0) return io_user_error("GPIO_V2_GET_LINE_IOCTL returned no fd");
+  if (req.fd < 0) return io_user_error("leanpi: 核心沒有回傳 GPIO 腳位的檔案描述子（GPIO_V2_GET_LINE_IOCTL）");
   int fl = fcntl(req.fd, F_GETFD);
   if (fl >= 0) fcntl(req.fd, F_SETFD, fl | FD_CLOEXEC);
   return lean_io_result_mk_ok(mk_handle(req.fd));
@@ -250,7 +250,7 @@ LEAN_EXPORT lean_obj_res leanpi_gpio_read_event(b_lean_obj_arg o, uint32_t timeo
   struct gpio_v2_line_event ev;
   ssize_t n = read(h->fd, &ev, sizeof ev);
   if (n < 0) return io_errno(errno, "read gpio line event");
-  if ((size_t)n != sizeof ev) return io_user_error("short read of gpio line event");
+  if ((size_t)n != sizeof ev) return io_user_error("leanpi: 讀到不完整的 GPIO 事件");
   uint64_t kind = ev.id == GPIO_V2_LINE_EVENT_RISING_EDGE ? 1 : 2;
   uint64_t ts = ev.timestamp_ns & ((UINT64_C(1) << 62) - 1);
   if (ts == 0) ts = 1;

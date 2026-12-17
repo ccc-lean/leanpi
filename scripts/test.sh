@@ -14,7 +14,7 @@ sed -n 's/^lean_exe \([a-z_0-9]*\) where$/\1/p' lakefile.lean | while read -r ex
   # 會無限執行或需要參數的範例在 lakefile 旁的 scripts/example-args 裡給參數
   args=$(sed -n "s/^$ex: //p" scripts/example-args 2>/dev/null || true)
   echo "▸ 範例 $ex $args"
-  lake build "$ex" >/dev/null
+  lake build "$ex" >/dev/null </dev/null
   # shellcheck disable=SC2086
   timeout 60 ".lake/build/bin/$ex" $args >/dev/null </dev/null
 done

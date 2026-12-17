@@ -98,6 +98,6 @@ def run : IO Unit := do
     checkThrows "對 /dev/null 做 I2C 傳輸" (FFI.i2cTransfer h 0x76 (ByteArray.mk #[0xD0]) 1) "0x76"
     checkThrows "空的傳輸" (FFI.i2cTransfer h 0x76 .empty 0) "至少"
     h.close
-    checkThrows "關閉後使用" (FFI.i2cTransfer h 0x76 (ByteArray.mk #[0]) 1) "closed"
+    checkThrows "關閉後使用" (FFI.i2cTransfer h 0x76 (ByteArray.mk #[0]) 1) "已經關閉"
 
 end LeanPi.Test.I2C

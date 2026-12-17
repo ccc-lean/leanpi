@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.8，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v1.0。完整 API 見 [doc/api.md](doc/api.md)，變更紀錄見 [CHANGELOG.md](CHANGELOG.md)，開發過程見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -82,6 +82,8 @@ lake exe leanpi i2cdetect         # 掃描 I2C
 腳位可以寫 `17`、`GPIO17` 或 `BOARD11`（實體腳號）。
 
 ## 裝置一覽
+
+每個方法的參數與預設值見 [doc/api.md](doc/api.md)。
 
 | 裝置 | 主要方法 |
 |---|---|
@@ -167,4 +169,20 @@ dtoverlay=pwm-2chan
 scripts/test.sh     # 建置、單元測試（模擬後端）、用模擬後端跑全部範例與 hwtest --auto
 ```
 
-在一般電腦上能測的都有自動測試；只有實機能驗證的項目列在 [doc/hardware-test.md](doc/hardware-test.md)。
+在一般電腦上能測的都有自動測試；只有實機能驗證的項目列在 [doc/hardware-test.md](doc/hardware-test.md)（開頭有總表）。
+
+目錄：
+
+| 路徑 | 內容 |
+|---|---|
+| `c/leanpi.c` | C 介面層：GPIO 字元裝置、I2C、SPI 的 ioctl |
+| `LeanPi/` | 函式庫：後端（`Backend/`）、裝置（`Device/`）、板子資訊、命令列工具 |
+| `cli/` | `leanpi` 指令與 `hwtest` |
+| `examples/` | 範例程式 |
+| `tests/` | 單元測試（用模擬後端與假的系統目錄） |
+| `scripts/` | 測試、樹莓派安裝、新專案範本 |
+| `doc/` | 路線圖、各階段說明、API、實機檢查表 |
+
+## 授權
+
+還沒選定授權；放上 GitHub 前要補上 LICENSE。

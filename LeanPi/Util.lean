@@ -35,7 +35,12 @@ def hexBytes (bs : ByteArray) : String :=
   " ".intercalate (bs.toList.map fun b => (hex2 b.toNat).drop 2 |>.toString)
 
 /-- leanpi 的版本。 -/
-def version : String := "0.8.0"
+def version : String := "1.0.0"
+
+/-- 給使用者看的錯誤訊息：一律以 `leanpi: ` 或 `leanpi(mock): ` 開頭，沒有的補上。 -/
+def errorText (e : IO.Error) : String :=
+  let m := toString e
+  if m.startsWith "leanpi: " || m.startsWith "leanpi(mock): " then m else "leanpi: " ++ m
 
 /-- 解析十進位小數，例如 `"0.5"`、`"-12"`、`"3."`、`".25"`；不支援指數。 -/
 def parseFloat? (s : String) : Option Float := do

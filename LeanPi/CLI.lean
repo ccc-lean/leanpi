@@ -305,11 +305,11 @@ def run (env : Env) (args : List String) : IO UInt32 := do
     | "pwm" :: rest => pwm env rest opts
     | "i2cdetect" :: rest => i2cdetect env rest
     | cmd :: _ =>
-      env.err s!"leanpi：不認得的指令 {cmd}\n\n{usage}"
+      env.err s!"leanpi: 不認得的指令 {cmd}\n\n{usage}"
       return 2
     return 0
   catch e =>
-    env.err s!"leanpi：{e}"
+    env.err (errorText e)
     return 1
 
 end LeanPi.CLI

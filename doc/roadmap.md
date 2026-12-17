@@ -101,7 +101,7 @@
 - `hwtest`：實機互動檢查程式，照 [hardware-test.md](hardware-test.md) 一步一步驗證。
 - 完成標準：腳本在這台機器以 `--dry-run` 跑過、`shellcheck`（若有）無錯；C 介面層以 aarch64 目標編譯通過（若工具可取得）；新專案範本可建置。🔧 實機：在真的樹莓派上跑一次安裝腳本與 `hwtest`。
 
-## P9 發佈就緒（v1.0）
+## P9 發佈就緒（v1.0）✓
 
 - 完整 README、API 文件 `doc/api.md`、CHANGELOG、實機檢查表。
 - 錯誤訊息一致（腳位被占用、權限不足、介面未啟用都有提示）。

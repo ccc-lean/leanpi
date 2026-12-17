@@ -3,6 +3,24 @@
 這些項目在雲端機器（x86_64、沒有樹莓派）無法驗證，需要在樹莓派上跑。
 接線都用 BCM 編號（排針旁印的 GPIOxx），LED 一定要串 220–330Ω 電阻。
 
+## 仍需實機驗證（v1.0 總表）
+
+v1.0 的所有程式都在模擬後端與假的 sysfs／device-tree 目錄上測過，C 介面層也以 aarch64 交叉編譯過，但下面這些只有真的樹莓派才能確認：
+
+| 項目 | 怎麼驗證 | 對應章節 |
+|---|---|---|
+| 安裝腳本在乾淨的 Raspberry Pi OS 上裝得起來 | `scripts/install-pi.sh --all` | P8 |
+| GPIO chip 自動偵測（Pi 5 的 `pinctrl-rp1`、Pi 4 的 `pinctrl-bcm2711`） | `lake exe leanpi info`、`lake exe blink` | P1、P7 |
+| 輸出、輸入、內建上拉、核心去彈跳、事件時間戳 | `lake exe hwtest led button`、`leanpi watch` | P1、P2 |
+| 硬體 PWM（sysfs 權限、Pi 5 的通道對應）、軟體 PWM 亮度平滑 | `lake exe hwtest pwm servo`、`lake exe pulse` | P3 |
+| I2C 傳輸與 BME280／BMP280 讀值 | `lake exe hwtest i2c`、`leanpi i2cdetect` | P4 |
+| SPI 傳輸與 MCP3008 讀值 | `lake exe hwtest spi` | P5 |
+| HC-SR04 距離準確度 | `lake exe hwtest distance` | P6 |
+| 各型號的 Revision 解讀與排針圖 | `lake exe leanpi info`、`pinout` | P7 |
+| 權限不足、腳位被占用、介面沒啟用時的錯誤提示 | 故意不加群組、同一隻腳開兩次、關掉 I2C 再跑 | 各章 |
+
+最快的方式：裝好後照 `lake exe hwtest` 的提示一步一步接線。下面各章是更細的檢查項目。
+
 ## P1 GPIO 數位輸出入
 
 1. **chip 偵測**：`ls /dev/gpiochip*` 有東西；執行 `lake exe blink` 不出現「找不到 GPIO chip」或「改用 …」的警告。

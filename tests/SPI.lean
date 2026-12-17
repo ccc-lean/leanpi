@@ -150,6 +150,6 @@ def run : IO Unit := do
     checkEq "空傳輸不呼叫核心" (← FFI.spiTransfer h .empty 1000000 8).size 0
     checkThrows "太長" (FFI.spiTransfer h (ByteArray.mk (Array.replicate 5000 0)) 1000000 8) "4096"
     h.close
-    checkThrows "關閉後使用" (FFI.spiTransfer h (bytes [0]) 1000000 8) "closed"
+    checkThrows "關閉後使用" (FFI.spiTransfer h (bytes [0]) 1000000 8) "已經關閉"
 
 end LeanPi.Test.SPI

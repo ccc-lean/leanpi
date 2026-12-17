@@ -180,6 +180,13 @@ def run : IO Unit := do
     bad "頻率" ["pwm", "18", "0.5", "--freq", "0"] "大於 0"
     bad "--count" ["watch", "5", "--count", "x"] "整數"
     bad "腳位被占用" ["get", "30"] "不存在"
+    -- 錯誤訊息只有一個 leanpi 前綴
+    let (_, _, err) ← runCLI root f ["get", "30"]
+    check "模擬後端錯誤不重複前綴" (err.startsWith "leanpi(mock): " && !contains err "leanpi: leanpi") err
+    let (_, _, err) ← runCLI root f ["set", "17"]
+    check "指令用法錯誤補上前綴" (err.startsWith "leanpi: 用法：") err
+    checkEq "errorText 已有前綴" (errorText (IO.userError "leanpi: x")) "leanpi: x"
+    checkEq "errorText 補前綴" (errorText (IO.userError "x")) "leanpi: x"
     let (code, out, _) ← runCLI root f []
     check "沒參數印說明" (code == 0 && contains out "用法：")
     let (_, out, _) ← runCLI root f ["version"]
