@@ -6,6 +6,7 @@ import LeanPi.Backend.SysfsPWM
 import LeanPi.Backend.Linux
 import LeanPi.Backend.Mock
 import LeanPi.Core
+import LeanPi.Board
 import LeanPi.Device.Output
 import LeanPi.Device.Input
 import LeanPi.Device.PWM

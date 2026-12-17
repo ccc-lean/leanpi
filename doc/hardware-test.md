@@ -60,3 +60,13 @@
    五顆 LED 接 GPIO5、6、13、19、26，`lake exe distance 20`。手放在 10、30、50 公分（用尺量），印出的距離誤差應在 1–2 公分內；手越近亮越多顆。
 4. **沒東西**：對著空曠處，應印出 100 cm（`maxDistance`）。
 5. **沒接 ECHO**：拔掉 ECHO 線，應印出 100 cm，程式不當掉（每次量約等 0.05 秒逾時）。
+
+## P7 命令列工具
+
+1. **info**：`lake exe leanpi info`。型號與 `cat /proc/device-tree/model` 相同；代碼解讀的記憶體與實際相符（`free -h`）；
+   Pi 5 的主 GPIO 是 `pinctrl-rp1`（54 條線），Pi 4 是 `pinctrl-bcm2711`（58 條），Pi 3 以前是 `pinctrl-bcm2835`（54 條）。有 Pi 4、Pi 3、Zero 的話各跑一次。
+2. **pinout**：`lake exe leanpi pinout`，跟板子上的排針對照（1 號腳是方形焊墊）。
+3. **get／set**：LED 接 GPIO17，`lake exe leanpi set 17 1 2` 亮 2 秒；按鈕接 GPIO2 與 GND，`lake exe leanpi get 2 --pull up` 放開印 1、按著印 0。
+4. **watch**：`lake exe leanpi watch 2 --pull up --count 6`，按三下應印出六個事件（下降、上升交替）；加 `--debounce 10` 後彈跳造成的多餘事件應消失。
+5. **pwm**：`lake exe leanpi pwm 18 25% 3`，LED 變暗 3 秒；有 `dtoverlay=pwm-2chan` 時應顯示「硬體 PWM」。
+6. **i2cdetect**：接 BME280，`lake exe leanpi i2cdetect` 與 `i2cdetect -y 1` 的表格相同。

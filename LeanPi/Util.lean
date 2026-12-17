@@ -34,6 +34,26 @@ def hex2 (n : Nat) : String :=
 def hexBytes (bs : ByteArray) : String :=
   " ".intercalate (bs.toList.map fun b => (hex2 b.toNat).drop 2 |>.toString)
 
+/-- leanpi 的版本。 -/
+def version : String := "0.7.0"
+
+/-- 解析十進位小數，例如 `"0.5"`、`"-12"`、`"3."`、`".25"`；不支援指數。 -/
+def parseFloat? (s : String) : Option Float := do
+  let s := s.trimAscii.toString
+  let (neg, body) := if s.startsWith "-" then (true, (s.drop 1).toString)
+    else if s.startsWith "+" then (false, (s.drop 1).toString) else (false, s)
+  let parts := body.splitOn "."
+  let (ip, fp) ← match parts with
+    | [a] => some (a, "")
+    | [a, b] => some (a, b)
+    | _ => none
+  if ip.isEmpty && fp.isEmpty then none
+  unless (ip.toList ++ fp.toList).all Char.isDigit do none
+  let iv := (if ip.isEmpty then 0 else ip.toNat!).toFloat
+  let fv := if fp.isEmpty then 0 else fp.toNat!.toFloat / (10 ^ fp.length : Nat).toFloat
+  let v := iv + fv
+  return if neg then -v else v
+
 /-- 秒換成奈秒（負數當 0）。 -/
 def secondsToNs (s : Float) : Nat := (max s 0 * 1e9).toUInt64.toNat
 

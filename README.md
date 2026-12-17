@@ -16,7 +16,7 @@ def main : IO Unit := do
 - 型別擋掉常見錯誤：輸入腳拿不到寫入函式；同一隻腳被申請兩次會清楚報錯。
 - 沒有樹莓派也能開發：設 `LEANPI_BACKEND=mock` 就換成模擬後端。
 
-目前版本 v0.6，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
+目前版本 v0.7，路線圖見 [doc/roadmap.md](doc/roadmap.md)。
 
 ## 在樹莓派上安裝（64 位元 Raspberry Pi OS）
 
@@ -65,6 +65,20 @@ def main : IO Unit := do
 ```bash
 LEANPI_BACKEND=mock lake exe blink
 ```
+
+## 命令列工具
+
+```bash
+lake exe leanpi info              # 型號、GPIO chip、I2C／SPI／PWM 裝置
+lake exe leanpi pinout            # 排針腳位圖
+lake exe leanpi get 17 --pull up  # 讀一隻腳
+lake exe leanpi set 17 1 2        # GPIO17 設成 1，保持 2 秒
+lake exe leanpi watch 2 --pull up # 印出邊緣事件
+lake exe leanpi pwm 18 25%        # PWM
+lake exe leanpi i2cdetect         # 掃描 I2C
+```
+
+腳位可以寫 `17`、`GPIO17` 或 `BOARD11`（實體腳號）。
 
 ## 裝置一覽
 

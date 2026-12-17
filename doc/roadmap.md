@@ -86,7 +86,9 @@
 - `RGBLED`（PWM 三色）、`LEDBoard`、`LEDBarGraph`、`TrafficLights`、`DistanceSensor`（HC-SR04，用事件時間戳量脈寬）。
 - 完成標準：模擬後端測試各裝置的腳位狀態；距離換算測試；🔧 實機：超音波測距。
 
-## P7 命令列工具與板子資訊（v0.7）
+## P7 命令列工具與板子資訊（v0.7）✓
+
+完成，見 [p7-cli.md](p7-cli.md)。另加 Revision 代碼解讀（SoC、記憶體、製造商）與 `BOARD11` 實體腳號寫法。
 
 - `leanpi` 指令：`info`（型號、GPIO chip）、`pinout`、`get`、`set`、`watch`（印出邊緣事件）、`pwm`、`i2cdetect`。
 - 從 `/proc/device-tree/model` 讀型號；GPIO chip 自動偵測（Pi 5 的 `pinctrl-rp1`、Pi 4 的 `pinctrl-bcm2711`、更早的 `pinctrl-bcm2835`），可用 `LEANPI_GPIOCHIP` 指定。
